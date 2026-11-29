@@ -104,7 +104,13 @@ async function getSupplier(slug: string): Promise<SupplierResult> {
     const products = Array.isArray(result.data.products)
       ? result.data.products
       : [];
-
+console.log("SUPPLIER PROFILE DEBUG:", {
+  url,
+  supplier: result.data.supplier.companyName,
+  productCount: result.data.productCount,
+  receivedProducts: products.length,
+  firstProduct: products[0]?.name,
+});
     return {
       data: {
         supplier: result.data.supplier,
