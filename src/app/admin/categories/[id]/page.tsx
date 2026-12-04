@@ -33,6 +33,10 @@ type Category = {
   isActive: boolean;
   faqs?: FAQ[];
   productCount?: number;
+
+  // Added for TypeScript
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 type CategoryOption = {
