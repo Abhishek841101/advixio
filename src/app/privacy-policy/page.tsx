@@ -1,5 +1,7 @@
 
 import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 const sections = [
   {
@@ -137,69 +139,83 @@ const sections = [
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="terms-page">
-      <div className="terms-container">
-        <Link href="/" className="terms-back">
-          ← Back to Home
-        </Link>
+    <>
+      {/* Navbar */}
+      <Navbar />
 
-        <header className="terms-header">
-          <span className="terms-eyebrow">
-            ADVIXIO360 | BUSINESS DISCOVERY & PRODUCT MARKETPLACE
-          </span>
-          <h1>Privacy Policy</h1>
-          <p>
-            Learn how Advixio360 collects, uses and protects your information.
-          </p>
-        </header>
+      {/* Privacy Policy */}
+      <main className="terms-page">
+        <div className="terms-container">
 
-        <div className="terms-content">
-          {sections.map((section) => (
-            <section className="terms-section" key={section.title}>
-              <h2>{section.title}</h2>
+          <Link href="/" className="terms-back">
+            ← Back to Home
+          </Link>
 
-              {section.paragraphs?.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
+          <header className="terms-header">
+            <span className="terms-eyebrow">
+              ADVIXIO360 | BUSINESS DISCOVERY & PRODUCT MARKETPLACE
+            </span>
 
-              {section.subsections?.map((subsection) => (
-                <div className="terms-subsection" key={subsection.title}>
-                  <h3>{subsection.title}</h3>
+            <h1>Privacy Policy</h1>
 
-                  {subsection.paragraphs?.map((paragraph, index) => (
-                    <p key={index}>{paragraph}</p>
-                  ))}
+            <p>
+              Learn how Advixio360 collects, uses and protects your information.
+            </p>
+          </header>
 
-                  {subsection.bullets && (
-                    <ul>
-                      {subsection.bullets.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
+          <div className="terms-content">
+            {sections.map((section) => (
+              <section
+                className="terms-section"
+                key={section.title}
+              >
+                <h2>{section.title}</h2>
 
-              {section.bullets && (
-                <ul>
-                  {section.bullets.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              )}
+                {section.paragraphs?.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
 
-              {section.after?.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-            </section>
-          ))}
+                {section.subsections?.map((subsection) => (
+                  <div
+                    className="terms-subsection"
+                    key={subsection.title}
+                  >
+                    <h3>{subsection.title}</h3>
+
+                    {subsection.paragraphs?.map((paragraph, index) => (
+                      <p key={index}>{paragraph}</p>
+                    ))}
+
+                    {subsection.bullets && (
+                      <ul>
+                        {subsection.bullets.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+
+                {section.bullets && (
+                  <ul>
+                    {section.bullets.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+
+                {section.after?.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </section>
+            ))}
+          </div>
+
         </div>
+      </main>
 
-        <footer className="terms-footer">
-          <p>Advixio360 Privacy Policy</p>
-          <Link href="/">Return to Homepage</Link>
-        </footer>
-      </div>
-    </main>
+      {/* Footer */}
+      <Footer />
+    </>
   );
 }

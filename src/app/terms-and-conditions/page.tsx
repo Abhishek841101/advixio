@@ -1,4 +1,7 @@
+
 import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 const terms = [
   {
@@ -27,11 +30,13 @@ const terms = [
     subsections: [
       {
         title: "4.1 Buyers and visitors",
-        content: "Buyers and visitors must conduct their own due diligence before contacting a supplier, purchasing goods, sharing business information, or entering into a transaction. Verify supplier identity, product quality, certifications, tax details, price, payment instructions, delivery commitments, and applicable terms independently.",
+        content:
+          "Buyers and visitors must conduct their own due diligence before contacting a supplier, purchasing goods, sharing business information, or entering into a transaction. Verify supplier identity, product quality, certifications, tax details, price, payment instructions, delivery commitments, and applicable terms independently.",
       },
       {
         title: "4.2 Suppliers and listing owners",
-        content: "Suppliers are responsible for the accuracy, legality, completeness, and timely updating of their profiles, product listings, images, descriptions, prices, specifications, inventory, certifications, and contact details. Suppliers must have the rights and permissions needed to publish all submitted material and must comply with applicable laws, including product-specific rules, consumer-protection requirements, taxation, intellectual-property laws, and advertising standards.\n\nSuppliers must not publish false, misleading, counterfeit, prohibited, unsafe, or unauthorised products or claims. Suppliers are solely responsible for fulfilment, invoicing, taxes, shipping, returns, warranties, after-sales service, and resolving disputes arising from their transactions, unless a separate written agreement states otherwise.",
+        content:
+          "Suppliers are responsible for the accuracy, legality, completeness, and timely updating of their profiles, product listings, images, descriptions, prices, specifications, inventory, certifications, and contact details. Suppliers must have the rights and permissions needed to publish all submitted material and must comply with applicable laws, including product-specific rules, consumer-protection requirements, taxation, intellectual-property laws, and advertising standards.\n\nSuppliers must not publish false, misleading, counterfeit, prohibited, unsafe, or unauthorised products or claims. Suppliers are solely responsible for fulfilment, invoicing, taxes, shipping, returns, warranties, after-sales service, and resolving disputes arising from their transactions, unless a separate written agreement states otherwise.",
       },
     ],
   },
@@ -129,7 +134,9 @@ const terms = [
   },
   {
     title: "18. Grievance and Contact Details",
-    content: ["For questions, complaints, notices, or requests relating to these Terms or the Platform, contact:"],
+    content: [
+      "For questions, complaints, notices, or requests relating to these Terms or the Platform, contact:",
+    ],
     bullets: [
       "Platform: Advixio360",
       "Website: www.advixio360.com",
@@ -148,50 +155,73 @@ const terms = [
 
 export default function TermsAndConditionsPage() {
   return (
-    <main className="terms-page">
-      <div className="terms-container">
-        <Link href="/" className="terms-back">
-          ← Back to Home
-        </Link>
+    <>
+      {/* Navbar */}
+      <Navbar />
 
-        <header className="terms-header">
-          <span className="terms-eyebrow">ADVIXIO360 | BUSINESS DISCOVERY & PRODUCT MARKETPLACE</span>
-          <h1>Terms and Conditions</h1>
-          <p>Please read these terms carefully before using Advixio360.</p>
-        </header>
+      {/* Terms and Conditions */}
+      <main className="terms-page">
+        <div className="terms-container">
 
-        <div className="terms-content">
-          {terms.map((section, index) => (
-            <section className="terms-section" key={section.title}>
-              <h2>{section.title}</h2>
+          <Link href="/" className="terms-back">
+            ← Back to Home
+          </Link>
 
-              {section.content?.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+          <header className="terms-header">
+            <span className="terms-eyebrow">
+              ADVIXIO360 | BUSINESS DISCOVERY & PRODUCT MARKETPLACE
+            </span>
 
-              {section.subsections?.map((subsection) => (
-                <div className="terms-subsection" key={subsection.title}>
-                  <h3>{subsection.title}</h3>
-                  {subsection.content.split("\n\n").map((paragraph, i) => (
-                    <p key={i}>{paragraph}</p>
-                  ))}
-                </div>
-              ))}
+            <h1>Terms and Conditions</h1>
 
-              {section.bullets && (
-                <ul>
-                  {section.bullets.map((item) => <li key={item}>{item}</li>)}
-                </ul>
-              )}
-            </section>
-          ))}
+            <p>
+              Please read these terms carefully before using Advixio360.
+            </p>
+          </header>
+
+          <div className="terms-content">
+            {terms.map((section) => (
+              <section
+                className="terms-section"
+                key={section.title}
+              >
+                <h2>{section.title}</h2>
+
+                {section.content?.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+
+                {section.subsections?.map((subsection) => (
+                  <div
+                    className="terms-subsection"
+                    key={subsection.title}
+                  >
+                    <h3>{subsection.title}</h3>
+
+                    {subsection.content
+                      .split("\n\n")
+                      .map((paragraph, index) => (
+                        <p key={index}>{paragraph}</p>
+                      ))}
+                  </div>
+                ))}
+
+                {section.bullets && (
+                  <ul>
+                    {section.bullets.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+
         </div>
+      </main>
 
-        <footer className="terms-footer">
-          <p>Advixio360 Terms and Conditions</p>
-          <Link href="/">Return to Homepage</Link>
-        </footer>
-      </div>
-    </main>
+      {/* Footer */}
+      <Footer />
+    </>
   );
 }
