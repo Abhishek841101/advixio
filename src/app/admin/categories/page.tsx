@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -7,6 +6,15 @@ import Link from "next/link";
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
+
+type ProductCount =
+  | number
+  | {
+      total: number;
+      active: number;
+      inactive: number;
+      pending: number;
+    };
 
 type Category = {
   _id: string;
@@ -22,7 +30,7 @@ type Category = {
   image?: string;
   imageAlt?: string;
   isActive: boolean;
-  productCount?: number;
+  productCount?: ProductCount;
   faqs?: {
     _id?: string;
     question: string;
@@ -62,6 +70,19 @@ function getChildren(category: Category): Category[] {
   return category.children || category.subcategories || [];
 }
 
+// Handles both backend formats:
+// productCount: 5
+// productCount: { total: 5, active: 4, inactive: 1, pending: 0 }
+function getProductCount(category: Category): number {
+  const count = category.productCount;
+
+  if (typeof count === "number") {
+    return count;
+  }
+
+  return count?.total ?? 0;
+}
+
 function buildTree(items: Category[]): Category[] {
   if (!Array.isArray(items)) return [];
 
@@ -69,18 +90,22 @@ function buildTree(items: Category[]): Category[] {
   if (
     items.some(
       (item) =>
-        Array.isArray(item.children) || Array.isArray(item.subcategories)
+        Array.isArray(item.children) ||
+        Array.isArray(item.subcategories)
     )
   ) {
     return items;
   }
 
-  // API returned a flat list. Build the parent-child structure.
+  // API returned a flat list. Build parent-child structure.
   const map = new Map<string, Category>();
   const roots: Category[] = [];
 
   items.forEach((item) => {
-    map.set(item._id, { ...item, children: [] });
+    map.set(item._id, {
+      ...item,
+      children: [],
+    });
   });
 
   items.forEach((item) => {
@@ -129,9 +154,14 @@ export default function AdminCategoriesPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [updatingId, setUpdatingId] = useState("");
-  const [deleteCategory, setDeleteCategory] = useState<Category | null>(null);
+  const [deleteCategory, setDeleteCategory] =
+    useState<Category | null>(null);
   const [moveProductsTo, setMoveProductsTo] = useState("");
   const [deleting, setDeleting] = useState(false);
+
+  // ==========================================
+  // FETCH CATEGORIES
+  // ==========================================
 
   const fetchCategories = useCallback(async () => {
     const token = getToken();
@@ -163,7 +193,9 @@ export default function AdminCategoriesPage() {
       }
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to load categories");
+        throw new Error(
+          result.message || "Unable to load categories"
+        );
       }
 
       const list = Array.isArray(result.data)
@@ -175,7 +207,9 @@ export default function AdminCategoriesPage() {
       setCategories(buildTree(list));
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load categories"
+        err instanceof Error
+          ? err.message
+          : "Failed to load categories"
       );
     } finally {
       setLoading(false);
@@ -185,6 +219,10 @@ export default function AdminCategoriesPage() {
   useEffect(() => {
     fetchCategories();
   }, [fetchCategories]);
+
+  // ==========================================
+  // CATEGORY DATA
+  // ==========================================
 
   const flatCategories = useMemo(
     () => flattenTree(categories),
@@ -209,20 +247,25 @@ export default function AdminCategoriesPage() {
         case "missingMetaTitle":
           matchesSeo = !hasText(category.metaTitle);
           break;
+
         case "missingMetaDescription":
           matchesSeo = !hasText(category.metaDescription);
           break;
+
         case "missingH1":
           matchesSeo = !hasText(category.h1Heading);
           break;
+
         case "missingDescription":
           matchesSeo =
             !hasText(category.description) &&
             !hasText(category.longDescription);
           break;
+
         case "missingFaq":
           matchesSeo = !category.faqs?.some((faq) => faq.isVisible);
           break;
+
         default:
           matchesSeo = true;
       }
@@ -231,8 +274,9 @@ export default function AdminCategoriesPage() {
     });
   }, [flatCategories, search, statusFilter, seoFilter]);
 
+  // Total products across all categories and subcategories.
   const totalProducts = flatCategories.reduce(
-    (sum, category) => sum + (category.productCount || 0),
+    (sum, category) => sum + getProductCount(category),
     0
   );
 
@@ -242,12 +286,20 @@ export default function AdminCategoriesPage() {
 
   const inactiveCount = flatCategories.length - activeCount;
 
+  // ==========================================
+  // EXPAND / COLLAPSE
+  // ==========================================
+
   const toggleExpand = (id: string) => {
     setExpanded((previous) => ({
       ...previous,
       [id]: !previous[id],
     }));
   };
+
+  // ==========================================
+  // UPDATE CATEGORY STATUS
+  // ==========================================
 
   const updateStatus = async (category: Category) => {
     const token = getToken();
@@ -273,18 +325,26 @@ export default function AdminCategoriesPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Status update failed");
+        throw new Error(
+          result.message || "Status update failed"
+        );
       }
 
       await fetchCategories();
     } catch (err) {
       alert(
-        err instanceof Error ? err.message : "Unable to update category"
+        err instanceof Error
+          ? err.message
+          : "Unable to update category"
       );
     } finally {
       setUpdatingId("");
     }
   };
+
+  // ==========================================
+  // DELETE CATEGORY
+  // ==========================================
 
   const handleDelete = async () => {
     if (!deleteCategory) return;
@@ -296,10 +356,9 @@ export default function AdminCategoriesPage() {
       return;
     }
 
-    if (
-      (deleteCategory.productCount || 0) > 0 &&
-      !moveProductsTo
-    ) {
+    const productCount = getProductCount(deleteCategory);
+
+    if (productCount > 0 && !moveProductsTo) {
       alert("Please select another category to move the products.");
       return;
     }
@@ -324,27 +383,37 @@ export default function AdminCategoriesPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Category deletion failed");
+        throw new Error(
+          result.message || "Category deletion failed"
+        );
       }
 
       setDeleteCategory(null);
       setMoveProductsTo("");
+
       await fetchCategories();
     } catch (err) {
       alert(
-        err instanceof Error ? err.message : "Unable to delete category"
+        err instanceof Error
+          ? err.message
+          : "Unable to delete category"
       );
     } finally {
       setDeleting(false);
     }
   };
 
+  // ==========================================
+  // SEO STATUS
+  // ==========================================
+
   const getSeoStatus = (category: Category) => {
     const checks = [
       hasText(category.metaTitle),
       hasText(category.metaDescription),
       hasText(category.h1Heading),
-      hasText(category.description) || hasText(category.longDescription),
+      hasText(category.description) ||
+        hasText(category.longDescription),
       Boolean(category.faqs?.some((faq) => faq.isVisible)),
     ];
 
@@ -357,20 +426,28 @@ export default function AdminCategoriesPage() {
     };
   };
 
+  // ==========================================
+  // CATEGORY TABLE ROW
+  // ==========================================
+
   const renderCategoryRow = (category: FlatCategory) => {
     const hasChildren = category.children.length > 0;
     const isExpanded = expanded[category._id] ?? true;
     const seo = getSeoStatus(category);
+    const productCount = getProductCount(category);
 
     return (
       <tr
         key={category._id}
         className="border-b border-slate-100 transition hover:bg-slate-50"
       >
+        {/* CATEGORY NAME */}
         <td className="px-5 py-4">
           <div
             className="flex min-w-[240px] items-center gap-2"
-            style={{ paddingLeft: `${category.level * 26}px` }}
+            style={{
+              paddingLeft: `${category.level * 26}px`,
+            }}
           >
             {hasChildren ? (
               <button
@@ -392,6 +469,7 @@ export default function AdminCategoriesPage() {
               <p className="truncate text-sm font-bold text-slate-800">
                 {category.name}
               </p>
+
               <p className="mt-1 truncate text-xs text-slate-400">
                 /{category.slug}
               </p>
@@ -399,18 +477,21 @@ export default function AdminCategoriesPage() {
           </div>
         </td>
 
+        {/* PRODUCTS COUNT */}
         <td className="whitespace-nowrap px-5 py-4">
           <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
-            {(category.productCount || 0).toLocaleString("en-IN")}
+            {productCount.toLocaleString("en-IN")}
           </span>
         </td>
 
+        {/* SEO STATUS */}
         <td className="px-5 py-4">
           <div className="min-w-[115px]">
             <div className="mb-1 flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-600">
                 {seo.completed}/{seo.total}
               </span>
+
               <span
                 className={
                   seo.complete
@@ -421,10 +502,13 @@ export default function AdminCategoriesPage() {
                 {seo.complete ? "Complete" : "Incomplete"}
               </span>
             </div>
+
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div
                 className={`h-full rounded-full ${
-                  seo.complete ? "bg-emerald-500" : "bg-amber-400"
+                  seo.complete
+                    ? "bg-emerald-500"
+                    : "bg-amber-400"
                 }`}
                 style={{
                   width: `${(seo.completed / seo.total) * 100}%`,
@@ -434,6 +518,7 @@ export default function AdminCategoriesPage() {
           </div>
         </td>
 
+        {/* STATUS */}
         <td className="px-5 py-4">
           <button
             onClick={() => updateStatus(category)}
@@ -452,6 +537,7 @@ export default function AdminCategoriesPage() {
           </button>
         </td>
 
+        {/* ACTIONS */}
         <td className="px-5 py-4">
           <div className="flex items-center gap-2">
             <Link
@@ -487,6 +573,10 @@ export default function AdminCategoriesPage() {
     );
   };
 
+  // ==========================================
+  // VISIBLE ROWS
+  // ==========================================
+
   const visibleRows = useMemo(() => {
     const visibleIds = new Set(
       filteredCategories.map((category) => category._id)
@@ -514,21 +604,29 @@ export default function AdminCategoriesPage() {
     };
 
     walk(categories);
+
     return rows;
   }, [categories, filteredCategories, expanded]);
+
+  // ==========================================
+  // PAGE UI
+  // ==========================================
 
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7 lg:px-9">
+
         {/* PAGE HEADER */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[2px] text-indigo-600">
               Marketplace Management
             </p>
+
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
               Category Management
             </h1>
+
             <p className="mt-2 text-sm text-slate-500">
               Manage your categories, subcategories and SEO information.
             </p>
@@ -544,7 +642,7 @@ export default function AdminCategoriesPage() {
             </button>
 
             <Link
-             href="/admin/categories/add"
+              href="/admin/categories/add"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700"
             >
               <span className="text-lg">+</span>
@@ -557,6 +655,7 @@ export default function AdminCategoriesPage() {
         {error && (
           <div className="mb-6 flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:flex-row sm:items-center">
             <span>{error}</span>
+
             <button
               onClick={fetchCategories}
               className="font-bold underline"
@@ -574,18 +673,21 @@ export default function AdminCategoriesPage() {
             icon="▦"
             color="indigo"
           />
+
           <SummaryCard
             title="Active Categories"
             value={activeCount}
             icon="✓"
             color="emerald"
           />
+
           <SummaryCard
             title="Inactive Categories"
             value={inactiveCount}
             icon="◷"
             color="amber"
           />
+
           <SummaryCard
             title="Products Assigned"
             value={totalProducts}
@@ -599,10 +701,11 @@ export default function AdminCategoriesPage() {
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:p-6">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                All Admin Categories
+                All Categories
               </h2>
+
               <p className="mt-1 text-xs text-slate-500">
-                Only categories created through Admin Panel are shown here.
+                All categories, subcategories and products managed in your marketplace.
               </p>
             </div>
 
@@ -617,6 +720,7 @@ export default function AdminCategoriesPage() {
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                 ⌕
               </span>
+
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -637,19 +741,27 @@ export default function AdminCategoriesPage() {
 
             <select
               value={seoFilter}
-              onChange={(e) => setSeoFilter(e.target.value as SeoFilter)}
+              onChange={(e) =>
+                setSeoFilter(e.target.value as SeoFilter)
+              }
               className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-indigo-400"
             >
               <option value="all">All SEO Status</option>
-              <option value="missingMetaTitle">Missing Meta Title</option>
+              <option value="missingMetaTitle">
+                Missing Meta Title
+              </option>
               <option value="missingMetaDescription">
                 Missing Meta Description
               </option>
-              <option value="missingH1">Missing H1 Heading</option>
+              <option value="missingH1">
+                Missing H1 Heading
+              </option>
               <option value="missingDescription">
                 Missing Description
               </option>
-              <option value="missingFaq">Missing Visible FAQ</option>
+              <option value="missingFaq">
+                Missing Visible FAQ
+              </option>
             </select>
           </div>
 
@@ -658,7 +770,9 @@ export default function AdminCategoriesPage() {
             <table className="w-full min-w-[900px] text-left">
               <thead>
                 <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-4">Category / Subcategory</th>
+                  <th className="px-5 py-4">
+                    Category / Subcategory
+                  </th>
                   <th className="px-5 py-4">Products</th>
                   <th className="px-5 py-4">SEO Status</th>
                   <th className="px-5 py-4">Status</th>
@@ -669,8 +783,12 @@ export default function AdminCategoriesPage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-20 text-center">
+                    <td
+                      colSpan={5}
+                      className="px-5 py-20 text-center"
+                    >
                       <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" />
+
                       <p className="mt-3 text-sm text-slate-500">
                         Loading categories...
                       </p>
@@ -678,16 +796,22 @@ export default function AdminCategoriesPage() {
                   </tr>
                 ) : visibleRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-20 text-center">
+                    <td
+                      colSpan={5}
+                      className="px-5 py-20 text-center"
+                    >
                       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-2xl text-slate-400">
                         ▦
                       </div>
+
                       <p className="mt-4 font-semibold text-slate-700">
                         No categories found
                       </p>
+
                       <p className="mt-1 text-xs text-slate-400">
                         Add a new category or change your search filters.
                       </p>
+
                       <Link
                         href="/admin/categories/new"
                         className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700"
@@ -703,6 +827,7 @@ export default function AdminCategoriesPage() {
             </table>
           </div>
 
+          {/* TABLE FOOTER */}
           <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
             <p className="text-xs text-slate-500">
               Showing{" "}
@@ -711,8 +836,9 @@ export default function AdminCategoriesPage() {
               </strong>{" "}
               categories and subcategories
             </p>
+
             <p className="text-xs text-slate-400">
-              Category data from your admin database
+              Category data from your marketplace database
             </p>
           </div>
         </section>
@@ -725,10 +851,12 @@ export default function AdminCategoriesPage() {
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-xl text-rose-600">
                   !
                 </div>
+
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">
                     Delete Category?
                   </h3>
+
                   <p className="mt-1 text-sm text-slate-500">
                     You are about to delete{" "}
                     <strong className="text-slate-800">
@@ -743,10 +871,11 @@ export default function AdminCategoriesPage() {
                 <p className="text-sm font-bold text-amber-800">
                   Product reassignment
                 </p>
+
                 <p className="mt-1 text-sm text-amber-700">
                   This category has{" "}
                   <strong>
-                    {(deleteCategory.productCount || 0).toLocaleString(
+                    {getProductCount(deleteCategory).toLocaleString(
                       "en-IN"
                     )}
                   </strong>{" "}
@@ -754,17 +883,23 @@ export default function AdminCategoriesPage() {
                 </p>
               </div>
 
-              {(deleteCategory.productCount || 0) > 0 && (
+              {getProductCount(deleteCategory) > 0 && (
                 <div className="mb-5">
                   <label className="mb-2 block text-sm font-semibold text-slate-700">
                     Move products to another category
                   </label>
+
                   <select
                     value={moveProductsTo}
-                    onChange={(e) => setMoveProductsTo(e.target.value)}
+                    onChange={(e) =>
+                      setMoveProductsTo(e.target.value)
+                    }
                     className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-400"
                   >
-                    <option value="">Select destination category</option>
+                    <option value="">
+                      Select destination category
+                    </option>
+
                     {flatCategories
                       .filter(
                         (category) =>
@@ -772,7 +907,10 @@ export default function AdminCategoriesPage() {
                           category.isActive
                       )
                       .map((category) => (
-                        <option key={category._id} value={category._id}>
+                        <option
+                          key={category._id}
+                          value={category._id}
+                        >
                           {category.name}
                         </option>
                       ))}
@@ -782,8 +920,8 @@ export default function AdminCategoriesPage() {
 
               <p className="mb-6 text-xs leading-5 text-slate-500">
                 This action cannot be undone. If the category has
-                subcategories, the backend may require you to move or delete
-                those first.
+                subcategories, the backend may require you to move or
+                delete those first.
               </p>
 
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -797,11 +935,12 @@ export default function AdminCategoriesPage() {
                 >
                   Cancel
                 </button>
+
                 <button
                   onClick={handleDelete}
                   disabled={
                     deleting ||
-                    ((deleteCategory.productCount || 0) > 0 &&
+                    (getProductCount(deleteCategory) > 0 &&
                       !moveProductsTo)
                   }
                   className="rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
@@ -813,6 +952,7 @@ export default function AdminCategoriesPage() {
           </div>
         )}
 
+        {/* FOOTER */}
         <footer className="mt-7 pb-5 text-xs text-slate-400">
           © {new Date().getFullYear()} Advixio360 Admin Panel
         </footer>
@@ -820,6 +960,10 @@ export default function AdminCategoriesPage() {
     </div>
   );
 }
+
+// ==========================================
+// SUMMARY CARD COMPONENT
+// ==========================================
 
 function SummaryCard({
   title,
@@ -843,7 +987,10 @@ function SummaryCard({
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-semibold text-slate-500">{title}</p>
+          <p className="text-xs font-semibold text-slate-500">
+            {title}
+          </p>
+
           <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
             {value.toLocaleString("en-IN")}
           </p>
