@@ -1,8 +1,19 @@
 import Link from "next/link";
 
-import { categories } from "@/data/categories";
+import { categories as staticCategories } from "@/data/categories";
 
-export default function CategorySidebar({ activeSlug }) {
+const fallbackCategories = staticCategories.map((category) => ({
+  id: category.id,
+  name: category.name,
+  slug: category.slug,
+}));
+
+export default function CategorySidebar({ activeSlug, categories }) {
+  const list =
+    Array.isArray(categories) && categories.length > 0
+      ? categories
+      : fallbackCategories;
+
   return (
     <aside className="products-sidebar desktop-products-sidebar">
       <div className="filter-box">
@@ -11,12 +22,13 @@ export default function CategorySidebar({ activeSlug }) {
         </div>
 
         <div className="filter-list category-sidebar-list">
-          {categories.map((category) => {
+          {list.map((category) => {
             const isActive = category.slug === activeSlug;
+            const key = category._id || category.id || category.slug;
 
             return (
               <Link
-                key={category.id}
+                key={key}
                 href={`/categories/${category.slug}`}
                 className={
                   isActive

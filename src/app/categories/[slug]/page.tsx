@@ -7,6 +7,7 @@ import Footer from "@/components/layout/Footer";
 import CategoryHeader from "@/components/categories/CategoryHeader";
 import CategorySidebar from "@/components/categories/CategorySidebar";
 import CategoryGrid from "@/components/categories/CategoryGrid";
+import { categories as staticCategories } from "@/data/categories";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -56,6 +57,15 @@ type Props = {
   }>;
 };
 
+type SidebarCategory = {
+  _id?: string;
+  id?: string | number;
+  name: string;
+  slug: string;
+  isActive?: boolean;
+  sortOrder?: number;
+};
+
 /* =====================================================
    HELPERS
 ===================================================== */
@@ -97,6 +107,59 @@ async function getCategoryBySlug(
   } catch (error) {
     console.error("CATEGORY FETCH ERROR:", error);
     throw error;
+  }
+}
+
+// Sidebar links come from the live category list so admin-created
+// categories appear alongside the seeded ones.
+async function getSidebarCategories(): Promise<SidebarCategory[]> {
+  const fallback = staticCategories.map((category) => ({
+    id: category.id,
+    name: category.name,
+    slug: category.slug,
+  }));
+
+  try {
+    const response = await fetch(`${API_URL}/categories`, {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return fallback;
+    }
+
+    const result = await response.json();
+
+    if (!result.success || !Array.isArray(result.data)) {
+      return fallback;
+    }
+
+    const list = result.data
+      .filter(
+        (category: SidebarCategory) =>
+          category &&
+          category.isActive !== false &&
+          typeof category.name === "string" &&
+          category.name.trim() &&
+          typeof category.slug === "string" &&
+          category.slug.trim()
+      )
+      .map((category: SidebarCategory) => ({
+        _id: category._id,
+        id: category._id || category.slug,
+        name: category.name.trim(),
+        slug: category.slug.trim(),
+        sortOrder: category.sortOrder ?? 0,
+      }))
+      .sort(
+        (a: SidebarCategory, b: SidebarCategory) =>
+          (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+      );
+
+    return list.length > 0 ? list : fallback;
+  } catch (error) {
+    console.error("SIDEBAR CATEGORIES FETCH ERROR:", error);
+    return fallback;
   }
 }
 
@@ -220,7 +283,10 @@ export async function generateMetadata({
 export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
 
-  const category = await getCategoryBySlug(slug);
+  const [category, sidebarCategories] = await Promise.all([
+    getCategoryBySlug(slug),
+    getSidebarCategories(),
+  ]);
 
   if (!category) {
     notFound();
@@ -310,7 +376,10 @@ export default async function CategoryPage({ params }: Props) {
           </div>
 
           <div className="products-layout">
-            <CategorySidebar activeSlug={category.slug} />
+            <CategorySidebar
+              activeSlug={category.slug}
+              categories={sidebarCategories}
+            />
 
             <div className="products-results">
               <CategoryGrid slug={category.slug} />
