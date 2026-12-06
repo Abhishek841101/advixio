@@ -1105,6 +1105,12 @@ export default function EditBlogPage() {
       payload.append("excerpt", excerpt);
       payload.append("content", content);
 
+      // Keep the existing public URL stable when only the title changes,
+      // so editing a blog never breaks links to its published page.
+      if (blog?.slug) {
+        payload.append("slug", blog.slug);
+      }
+
       const tags = form.tags
         .split(",")
         .map((tag) => tag.trim())

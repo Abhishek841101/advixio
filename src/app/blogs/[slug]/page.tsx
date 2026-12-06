@@ -57,7 +57,7 @@ async function getBlog(slug: string): Promise<Blog | null> {
   try {
     const response = await fetch(
       `${API_URL}/blogs/slug/${encodeURIComponent(slug)}`,
-      { next: { revalidate: 60 } }
+      { cache: "no-store" }
     );
     if (!response.ok) return null;
     const result: ApiResponse = await response.json();
@@ -74,7 +74,7 @@ async function getBlog(slug: string): Promise<Blog | null> {
 async function getPublishedBlogs(): Promise<Blog[]> {
   try {
     const response = await fetch(`${API_URL}/blogs?page=1&limit=100`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
     if (!response.ok) return [];
     const result: BlogsResponse = await response.json();
