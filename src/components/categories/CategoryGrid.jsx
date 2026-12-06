@@ -13,6 +13,19 @@ const API_URL = (
 const SKELETON_COUNT = 6;
 const FALLBACK_COUNT = 8;
 
+// Category listings read oldest-first: first uploaded products appear
+// first, most recently added products appear last.
+function sortOldestFirst(list) {
+  return [...list].sort((a, b) => {
+    const aTime = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bTime = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+
+    if (aTime !== bTime) return aTime - bTime;
+
+    return String(a?._id || "").localeCompare(String(b?._id || ""));
+  });
+}
+
 export default function CategoryGrid({ slug, categoryName }) {
   const [products, setProducts] = useState([]);
   const [isFallback, setIsFallback] = useState(false);
@@ -61,7 +74,7 @@ export default function CategoryGrid({ slug, categoryName }) {
         if (cancelled) return;
 
         if (categoryProducts.length > 0) {
-          setProducts(categoryProducts);
+          setProducts(sortOldestFirst(categoryProducts));
           return;
         }
 
