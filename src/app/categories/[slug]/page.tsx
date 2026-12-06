@@ -382,7 +382,10 @@ export default async function CategoryPage({ params }: Props) {
             />
 
             <div className="products-results">
-              <CategoryGrid slug={category.slug} />
+              <CategoryGrid
+                slug={category.slug}
+                categoryName={category.name}
+              />
             </div>
           </div>
         </section>

@@ -5242,6 +5242,22 @@ flex-basis: 85%;
   font-size: 13px;
 }
 
+.category-fallback-note {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #BFDBFE;
+  border-radius: 10px;
+  background: #FFF7ED;
+  color: #C2410C;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.category-fallback-actions {
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
 .category-products-state {
   padding: 8px 0;
 }

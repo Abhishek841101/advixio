@@ -11,9 +11,11 @@ const API_URL = (
 ).replace(/\/+$/, "");
 
 const SKELETON_COUNT = 6;
+const FALLBACK_COUNT = 8;
 
-export default function CategoryGrid({ slug }) {
+export default function CategoryGrid({ slug, categoryName }) {
   const [products, setProducts] = useState([]);
+  const [isFallback, setIsFallback] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -27,35 +29,64 @@ export default function CategoryGrid({ slug }) {
 
     let cancelled = false;
 
+    const fetchJson = async (url, label) => {
+      const response = await fetch(url, { cache: "no-store" });
+
+      if (!response.ok) {
+        throw new Error(`${label} API failed: ${response.status}`);
+      }
+
+      const result = await response.json();
+
+      if (!result.success) {
+        throw new Error(
+          result.message || `Failed to load ${label.toLowerCase()}`
+        );
+      }
+
+      return Array.isArray(result.data) ? result.data : [];
+    };
+
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setError("");
+        setIsFallback(false);
 
-        const response = await fetch(
+        const categoryProducts = await fetchJson(
           `${API_URL}/products/category/${encodeURIComponent(slug)}`,
-          { cache: "no-store" }
+          "Products"
         );
-
-        if (!response.ok) {
-          throw new Error(
-            `Products API failed: ${response.status}`
-          );
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-          throw new Error(
-            result.message || "Failed to load products"
-          );
-        }
 
         if (cancelled) return;
 
-        setProducts(
-          Array.isArray(result.data) ? result.data : []
-        );
+        if (categoryProducts.length > 0) {
+          setProducts(categoryProducts);
+          return;
+        }
+
+        // Keep every category page useful: when the category has no
+        // listings, show recent marketplace products instead of an
+        // empty results panel.
+        try {
+          const popular = await fetchJson(
+            `${API_URL}/products?limit=${FALLBACK_COUNT}`,
+            "Popular products"
+          );
+
+          if (cancelled) return;
+
+          setProducts(popular.slice(0, FALLBACK_COUNT));
+          setIsFallback(popular.length > 0);
+        } catch (fallbackError) {
+          if (cancelled) return;
+
+          console.error(
+            "Popular products fetch error:",
+            fallbackError
+          );
+          setProducts([]);
+        }
       } catch (err) {
         if (cancelled) return;
 
@@ -128,6 +159,29 @@ export default function CategoryGrid({ slug }) {
         </p>
 
         <div className="category-empty-actions">
+          <Link href="/requirements">Post Buy Requirement</Link>
+          <Link href="/products">Browse All Products</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isFallback) {
+    return (
+      <div className="category-products-panel">
+        <div className="category-results-meta">
+          <span>Popular on Advixio360</span>
+        </div>
+
+        <p className="category-fallback-note">
+          No products are listed in {categoryName || "this category"}{" "}
+          yet. Explore popular products from other categories, or post
+          your requirement to get matched with relevant suppliers.
+        </p>
+
+        <ProductGrid products={products} />
+
+        <div className="category-empty-actions category-fallback-actions">
           <Link href="/requirements">Post Buy Requirement</Link>
           <Link href="/products">Browse All Products</Link>
         </div>
