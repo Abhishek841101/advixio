@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ProductCard from "./ProductCard";
+import Link from "next/link";
 
-const API_URL =
+import ProductGrid from "@/components/products/ProductGrid";
+
+const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000/api";
-console.log(
-  "ENV API URL:",
-  process.env.NEXT_PUBLIC_API_URL
-);
+  "http://localhost:5000/api"
+).replace(/\/+$/, "");
+
+const SKELETON_COUNT = 6;
+
 export default function CategoryGrid({ slug }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!slug) {
@@ -22,30 +25,16 @@ export default function CategoryGrid({ slug }) {
       return;
     }
 
+    let cancelled = false;
+
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const url =
-          `${API_URL}/products/category/${slug}`;
-
-        console.log("PRODUCT API URL:", url);
-
-        const response = await fetch(url, {
-          cache: "no-store",
-        });
-
-        console.log(
-          "PRODUCT API STATUS:",
-          response.status
-        );
-
-        const text = await response.text();
-
-        console.log(
-          "PRODUCT API RESPONSE:",
-          text
+        const response = await fetch(
+          `${API_URL}/products/category/${encodeURIComponent(slug)}`,
+          { cache: "no-store" }
         );
 
         if (!response.ok) {
@@ -54,138 +43,108 @@ export default function CategoryGrid({ slug }) {
           );
         }
 
-        let result;
-
-        try {
-          result = JSON.parse(text);
-        } catch {
-          throw new Error(
-            "Backend returned invalid JSON"
-          );
-        }
+        const result = await response.json();
 
         if (!result.success) {
           throw new Error(
-            result.message ||
-              "Failed to load products"
+            result.message || "Failed to load products"
           );
         }
 
-        const productList =
-          Array.isArray(result.data)
-            ? result.data
-            : [];
+        if (cancelled) return;
 
-        setProducts(productList);
-
-      } catch (error) {
-        console.error(
-          "Products fetch error:",
-          error
+        setProducts(
+          Array.isArray(result.data) ? result.data : []
         );
+      } catch (err) {
+        if (cancelled) return;
 
+        console.error("Products fetch error:", err);
         setProducts([]);
-
         setError(
-          error instanceof Error
-            ? error.message
+          err instanceof Error
+            ? err.message
             : "Unable to load products"
         );
-
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProducts();
 
-  }, [slug]);
-
-  // ==============================
-  // LOADING
-  // ==============================
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, reloadKey]);
 
   if (loading) {
     return (
-      <section className="category-results">
-
-        <div className="category-products-header">
-          <h2>Products</h2>
+      <div
+        className="category-products-state"
+        aria-busy="true"
+        aria-label="Loading products"
+      >
+        <div className="category-product-skeletons">
+          {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
+            <div
+              className="category-product-skeleton"
+              key={`skeleton-${index}`}
+            />
+          ))}
         </div>
-
-        <p>
-          Loading products...
-        </p>
-
-      </section>
+      </div>
     );
   }
-
-  // ==============================
-  // ERROR
-  // ==============================
 
   if (error) {
     return (
-      <section className="category-results">
-
-        <div className="category-products-header">
-          <h2>Products</h2>
+      <div className="no-products">
+        <div className="no-products-icon" aria-hidden="true">
+          ⚠️
         </div>
-
-        <p>
-          ❌ {error}
-        </p>
-
-      </section>
+        <h3>Unable to load products</h3>
+        <p>{error}</p>
+        <button
+          type="button"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          Retry
+        </button>
+      </div>
     );
   }
 
-  // ==============================
-  // PRODUCTS
-  // ==============================
-
-  return (
-    <section className="category-results">
-
-      <div className="category-products-header">
-
-        <h2>
-          Products
-        </h2>
-
-        <span>
-          {products.length}{" "}
-          {products.length === 1
-            ? "product"
-            : "products"}
-        </span>
-
-      </div>
-
-      {products.length === 0 ? (
-
+  if (products.length === 0) {
+    return (
+      <div className="no-products">
+        <div className="no-products-icon" aria-hidden="true">
+          🔎
+        </div>
+        <h3>No products listed yet</h3>
         <p>
-          No products found in this category.
+          Be the first to list a product in this category, or post
+          your requirement to receive quotes from relevant suppliers.
         </p>
 
-      ) : (
-
-        <div className="products-grid">
-
-          {products.map((product) => (
-
-            <ProductCard
-              key={product._id}
-              product={product}
-            />
-
-          ))}
-
+        <div className="category-empty-actions">
+          <Link href="/requirements">Post Buy Requirement</Link>
+          <Link href="/products">Browse All Products</Link>
         </div>
+      </div>
+    );
+  }
 
-      )}
+  return (
+    <div className="category-products-panel">
+      <div className="category-results-meta">
+        <span>
+          {products.length}{" "}
+          {products.length === 1 ? "product" : "products"}
+        </span>
+      </div>
 
-    </section>
+      <ProductGrid products={products} />
+    </div>
   );
 }

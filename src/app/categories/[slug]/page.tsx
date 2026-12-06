@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
 import CategoryHeader from "@/components/categories/CategoryHeader";
 import CategorySidebar from "@/components/categories/CategorySidebar";
 import CategoryGrid from "@/components/categories/CategoryGrid";
@@ -252,73 +255,164 @@ export default async function CategoryPage({ params }: Props) {
       : null;
 
   return (
-    <main className="category-page">
-      {faqSchema ? (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c"),
-          }}
-        />
-      ) : null}
+    <>
+      <Navbar />
 
-      <CategoryHeader category={formattedCategory} />
+      <main className="products-page category-detail-page">
+        {faqSchema ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c"),
+            }}
+          />
+        ) : null}
 
-      <div className="category-layout">
-        <CategorySidebar />
+        <CategoryHeader category={formattedCategory} />
 
-        <CategoryGrid slug={category.slug} />
-      </div>
-
-      {longDescription ? (
-        <section
-          className="category-long-description"
-          aria-labelledby="category-long-description-heading"
-        >
-          <div className="category-content-inner">
-            <h2 id="category-long-description-heading">
-              About {category.name}
-            </h2>
-
-            <div
-              className="category-rich-text"
-              dangerouslySetInnerHTML={{ __html: longDescription }}
+        <section className="product-search-section">
+          <form
+            className="product-search-box"
+            role="search"
+            action="/products"
+            method="get"
+          >
+            <input
+              type="text"
+              name="search"
+              maxLength={100}
+              placeholder={`Search products in ${category.name}...`}
+              aria-label={`Search products in ${category.name}`}
             />
-          </div>
+
+            <button type="submit">Search</button>
+          </form>
         </section>
-      ) : null}
 
-      {visibleFaqs.length > 0 ? (
-        <section
-          className="category-faq"
-          aria-labelledby="category-faq-heading"
-        >
-          <div className="category-content-inner">
-            <h2 id="category-faq-heading">Frequently Asked Questions</h2>
+        <section className="products-section">
+          <div className="products-toolbar">
+            <div>
+              <span className="products-toolbar-label">
+                MARKETPLACE
+              </span>
+              <h2>Products in {category.name}</h2>
+              <p>
+                Discover products from verified suppliers across India.
+              </p>
+            </div>
 
-            <div className="category-faq-list">
-              {visibleFaqs.map((faq, index) => (
-                <details
-                  className="category-faq-item"
-                  key={faq._id || `${faq.question}-${index}`}
-                >
-                  <summary className="category-faq-question">
-                    <span>{stripHtml(faq.question)}</span>
-                    <span className="category-faq-icon" aria-hidden="true">
-                      +
-                    </span>
-                  </summary>
+            <Link
+              href="/categories"
+              className="category-detail-back"
+            >
+              ← All Categories
+            </Link>
+          </div>
 
-                  <div
-                    className="category-faq-answer"
-                    dangerouslySetInnerHTML={{ __html: faq.answer }}
-                  />
-                </details>
-              ))}
+          <div className="products-layout">
+            <CategorySidebar activeSlug={category.slug} />
+
+            <div className="products-results">
+              <CategoryGrid slug={category.slug} />
             </div>
           </div>
         </section>
-      ) : null}
-    </main>
+
+        {longDescription ? (
+          <section
+            className="category-long-description"
+            aria-labelledby="category-long-description-heading"
+          >
+            <div className="category-content-inner">
+              <h2 id="category-long-description-heading">
+                About {category.name}
+              </h2>
+
+              <div
+                className="category-rich-text"
+                dangerouslySetInnerHTML={{ __html: longDescription }}
+              />
+            </div>
+          </section>
+        ) : null}
+
+        {visibleFaqs.length > 0 ? (
+          <section
+            className="category-faq"
+            aria-labelledby="category-faq-heading"
+          >
+            <div className="category-content-inner">
+              <h2 id="category-faq-heading">
+                Frequently Asked Questions
+              </h2>
+
+              <div className="category-faq-list">
+                {visibleFaqs.map((faq, index) => (
+                  <details
+                    className="category-faq-item"
+                    key={faq._id || `${faq.question}-${index}`}
+                  >
+                    <summary className="category-faq-question">
+                      <span>{stripHtml(faq.question)}</span>
+                      <span
+                        className="category-faq-icon"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                    </summary>
+
+                    <div
+                      className="category-faq-answer"
+                      dangerouslySetInnerHTML={{ __html: faq.answer }}
+                    />
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="supplier-cta">
+          <div className="supplier-cta-content">
+            <div className="supplier-cta-icon" aria-hidden="true">
+              🏭
+            </div>
+
+            <div className="supplier-cta-text">
+              <span>GROW YOUR BUSINESS</span>
+              <h2>Are You a Supplier?</h2>
+              <p>
+                List your products in {category.name} and connect with
+                buyers looking for what you offer.
+              </p>
+
+              <div className="supplier-cta-points">
+                <span>✓ Reach new buyers</span>
+                <span>✓ Showcase your products</span>
+                <span>✓ Get business enquiries</span>
+              </div>
+            </div>
+
+            <div className="supplier-cta-action">
+              <Link
+                href="/register"
+                className="supplier-primary-button"
+              >
+                Become a Supplier
+              </Link>
+              <Link
+                href="/dashboard"
+                className="supplier-secondary-button"
+              >
+                Manage Products
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </>
   );
 }
