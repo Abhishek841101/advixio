@@ -34,11 +34,34 @@ type Category = {
   slug: string;
 };
 
+type BulkImportProgress = {
+  total: number;
+  processed: number;
+  created: number;
+  skipped: number;
+  failed: number;
+};
+
+type BulkImportStatusResponse = {
+  success: boolean;
+  message?: string;
+  status: "queued" | "processing" | "completed" | "failed";
+  progress?: BulkImportProgress;
+  errorMessage?: string;
+  errorReport?: {
+    filename: string;
+    mimeType: string;
+    base64: string;
+  };
+};
+
 export default function AddProductPage() {
   const router = useRouter();
-const excelInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
 
-const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] =
+    useState<BulkImportProgress | null>(null);
   // =========================================================
   // HARD-CODED CATEGORIES
   // Backend se category fetch nahi hogi.
@@ -307,20 +330,6 @@ const [importing, setImporting] = useState(false);
     useState("");
 
   // =========================================================
-  // LOAD USER
-  // =========================================================
-
-  useEffect(() => {
-    loadUser();
-
-    return () => {
-      imagePreviews.forEach((preview) => {
-        URL.revokeObjectURL(preview);
-      });
-    };
-  }, []);
-
-  // =========================================================
   // USER
   // =========================================================
 
@@ -351,6 +360,22 @@ const [importing, setImporting] = useState(false);
       );
     }
   };
+
+  // =========================================================
+  // LOAD USER
+  // =========================================================
+
+  useEffect(() => {
+    // Hydrate user details from localStorage after mount (SSR-safe).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadUser();
+
+    return () => {
+      imagePreviews.forEach((preview) => {
+        URL.revokeObjectURL(preview);
+      });
+    };
+  }, []);
 
   // =========================================================
   // SPECIFICATIONS
@@ -528,97 +553,254 @@ const [importing, setImporting] = useState(false);
   // =========================================================
   // SUBMIT
   // =========================================================
-const handleExcelImport = async (
-  event: React.ChangeEvent<HTMLInputElement>
-) => {
-  const file = event.target.files?.[0];
+  // =========================================================
+  // BULK UPLOAD HELPERS
+  // =========================================================
 
-  if (!file) return;
+  const downloadBase64File = (
+    base64: string,
+    filename: string,
+    mimeType: string
+  ) => {
+    const byteCharacters = atob(base64);
+    const byteNumbers = new Array(byteCharacters.length);
 
-  setError("");
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
 
-  const extension = file.name
-    .split(".")
-    .pop()
-    ?.toLowerCase();
+    const blob = new Blob([new Uint8Array(byteNumbers)], {
+      type:
+        mimeType ||
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
 
-  if (!["xlsx", "xls"].includes(extension || "")) {
-    setError("Please select a valid Excel file (.xlsx or .xls).");
-    event.target.value = "";
-    return;
-  }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
 
-  const token = localStorage.getItem("advixio_token");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
-  if (!token) {
-    window.location.href = "/login";
-    return;
-  }
+  const handleDownloadTemplate = async () => {
+    const token = localStorage.getItem("advixio_token");
 
-  try {
-    setImporting(true);
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const response = await fetch(
-      `${API_URL}/products/bulk-upload`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      }
-    );
-
-    const result = await response.json();
-
-    console.log("BULK EXCEL UPLOAD RESPONSE:", result);
-
-    if (response.status === 401) {
-      localStorage.removeItem("advixio_token");
-      localStorage.removeItem("advixio_user");
+    if (!token) {
       window.location.href = "/login";
       return;
     }
 
-    if (!response.ok || !result.success) {
-      throw new Error(
-        result.message || "Excel upload failed."
+    try {
+      setError("");
+
+      const response = await fetch(
+        `${API_URL}/products/bulk-upload/template`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.status === 401) {
+        localStorage.removeItem("advixio_token");
+        localStorage.removeItem("advixio_user");
+        window.location.href = "/login";
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to download template.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "bulk-product-upload-template.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Failed to download template."
+      );
+    }
+  };
+
+  const pollBulkUploadJob = async (
+    jobId: string,
+    token: string
+  ): Promise<BulkImportStatusResponse | null> => {
+    const pollIntervalMs = 2000;
+    const maxAttempts = 900;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const response = await fetch(
+        `${API_URL}/products/bulk-upload/${jobId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.status === 401) {
+        localStorage.removeItem("advixio_token");
+        localStorage.removeItem("advixio_user");
+        window.location.href = "/login";
+        return null;
+      }
+
+      const result =
+        (await response.json()) as BulkImportStatusResponse;
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Failed to fetch import status."
+        );
+      }
+
+      setImportProgress(result.progress ?? null);
+
+      if (
+        result.status === "completed" ||
+        result.status === "failed"
+      ) {
+        return result;
+      }
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, pollIntervalMs)
       );
     }
 
-    const summary = result.summary;
-
-    const created =
-      summary?.created ??
-      summary?.successful ??
-      0;
-
-    const failed = summary?.failed ?? 0;
-
-    alert(
-      `Excel upload completed!\n\nCreated: ${created}\nFailed: ${failed}`
+    throw new Error(
+      "Import is taking longer than expected. Please check My Products shortly."
     );
+  };
 
-    router.push("/dashboard/products");
-    router.refresh();
+  const handleExcelImport = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
 
-  } catch (error) {
-    console.error("Excel import error:", error);
+    if (!file) return;
 
-    setError(
-      error instanceof Error
-        ? error.message
-        : "Excel upload failed."
-    );
+    setError("");
 
-  } finally {
-    setImporting(false);
-    event.target.value = "";
-  }
-};
+    const extension = file.name
+      .split(".")
+      .pop()
+      ?.toLowerCase();
+
+    if (!["xlsx", "xls"].includes(extension || "")) {
+      setError("Please select a valid Excel file (.xlsx or .xls).");
+      event.target.value = "";
+      return;
+    }
+
+    const token = localStorage.getItem("advixio_token");
+
+    if (!token) {
+      window.location.href = "/login";
+      return;
+    }
+
+    try {
+      setImporting(true);
+      setImportProgress(null);
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch(
+        `${API_URL}/products/bulk-upload`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      const result = await response.json();
+
+      console.log("BULK EXCEL UPLOAD RESPONSE:", result);
+
+      if (response.status === 401) {
+        localStorage.removeItem("advixio_token");
+        localStorage.removeItem("advixio_user");
+        window.location.href = "/login";
+        return;
+      }
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Excel upload failed."
+        );
+      }
+
+      const jobId = result.jobId as string | undefined;
+
+      if (!jobId) {
+        throw new Error("Import job was not created.");
+      }
+
+      const finalResult = await pollBulkUploadJob(jobId, token);
+
+      if (!finalResult) return;
+
+      if (finalResult.status === "failed") {
+        throw new Error(
+          finalResult.errorMessage || "Excel import failed."
+        );
+      }
+
+      const progress = finalResult.progress;
+
+      const created = progress?.created ?? 0;
+      const skipped = progress?.skipped ?? 0;
+      const failed = progress?.failed ?? 0;
+
+      alert(
+        `Bulk import completed!\n\nCreated: ${created}\nSkipped: ${skipped}\nFailed: ${failed}`
+      );
+
+      if (finalResult.errorReport?.base64) {
+        downloadBase64File(
+          finalResult.errorReport.base64,
+          finalResult.errorReport.filename ||
+            "bulk-upload-report.xlsx",
+          finalResult.errorReport.mimeType
+        );
+      }
+
+      router.push("/dashboard/products");
+      router.refresh();
+    } catch (error) {
+      console.error("Excel import error:", error);
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Excel upload failed."
+      );
+    } finally {
+      setImporting(false);
+      setImportProgress(null);
+      event.target.value = "";
+    }
+  };
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>
   ) => {
@@ -1385,6 +1567,50 @@ const handleExcelImport = async (
           font-size: 14px;
         }
 
+        .import-status {
+          margin: 0 0 18px;
+          padding: 14px 16px;
+          border: 1px solid #BFDBFE;
+          border-radius: 12px;
+          background: #FFFFFF;
+        }
+
+        .import-status-title {
+          margin: 0 0 8px;
+          font-size: 14px;
+          font-weight: 600;
+          color: #1E3A8A;
+        }
+
+        .import-status-counts {
+          margin: 8px 0 0;
+          font-size: 13px;
+          color: #2563EB;
+        }
+
+        .import-progress-bar {
+          width: 100%;
+          height: 10px;
+          appearance: none;
+          border-radius: 999px;
+          overflow: hidden;
+        }
+
+        .import-progress-bar::-webkit-progress-bar {
+          background: #EFF6FF;
+          border-radius: 999px;
+        }
+
+        .import-progress-bar::-webkit-progress-value {
+          background: #1E3A8A;
+          border-radius: 999px;
+        }
+
+        .import-progress-bar::-moz-progress-bar {
+          background: #1E3A8A;
+          border-radius: 999px;
+        }
+
         .footer {
           display: flex;
           justify-content: flex-end;
@@ -1561,6 +1787,14 @@ const handleExcelImport = async (
               <button
                 type="button"
                 className="sd-btn"
+                onClick={handleDownloadTemplate}
+                disabled={importing}
+              >
+                ↓ Download Template
+              </button>
+              <button
+                type="button"
+                className="sd-btn"
                 onClick={() => excelInputRef.current?.click()}
                 disabled={importing}
               >
@@ -1571,6 +1805,35 @@ const handleExcelImport = async (
               </Link>
             </div>
           </div>
+          {importing && (
+            <div
+              className="import-status"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="import-status-title">
+                Importing products in the background...
+                {importProgress
+                  ? ` ${importProgress.processed} / ${importProgress.total} processed`
+                  : " Please wait."}
+              </p>
+
+              {importProgress && importProgress.total > 0 && (
+                <>
+                  <progress
+                    className="import-progress-bar"
+                    value={importProgress.processed}
+                    max={importProgress.total}
+                  />
+                  <p className="import-status-counts">
+                    Created: {importProgress.created} · Skipped:{" "}
+                    {importProgress.skipped} · Failed:{" "}
+                    {importProgress.failed}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           {/* =================================================
               FORM
           ================================================= */}
