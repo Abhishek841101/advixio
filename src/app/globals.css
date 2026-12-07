@@ -15,7 +15,7 @@
   --white: #FFFFFF;
   --black-overlay: rgba(30, 58, 138, 0.55);
   --container-width: 1280px;
-  --navbar-height: 68px;
+  --navbar-height: 72px;
 }
 
 /* =========================================
@@ -33,7 +33,11 @@ html {
   scroll-behavior: smooth;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  /* `clip` (not `hidden`) keeps the page from becoming a scroll container,
+     which would silently break the sticky navbar. */
+  overflow-x: clip;
+  /* Anchor links land below the sticky navbar instead of under it. */
+  scroll-padding-top: var(--navbar-height);
 }
 
 body {
@@ -137,12 +141,19 @@ img {
    ========================================= */
 
 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   width: 100%;
   height: var(--navbar-height);
   background: var(--white);
   border-bottom: 1px solid var(--border);
-  position: relative;
-  z-index: 1000;
+  transition: box-shadow 0.2s ease;
+}
+
+/* Subtle shadow appears only once the page has scrolled. */
+.navbar.navbar-scrolled {
+  box-shadow: 0 6px 18px rgba(23, 37, 84, 0.08);
 }
 
 .navbar-container {
@@ -152,6 +163,7 @@ img {
 
   display: flex;
   align-items: center;
+  gap: 20px;
 }
 
 /* =========================================
@@ -170,21 +182,12 @@ img {
   flex-shrink: 0;
 }
 
-.logo-icon {
-  width: 34px;
-  height: 34px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  background: var(--primary);
-  color: var(--white);
-
+.navbar-logo-icon {
+  display: block;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
   border-radius: 8px;
-
-  font-size: 19px;
-  font-weight: 800;
 }
 
 /* =========================================
@@ -194,22 +197,146 @@ img {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 30px;
+  gap: 26px;
 
-  margin-left: 60px;
+  margin-left: 12px;
 }
 
-.desktop-nav a {
-  color: var(--secondary-text);
-
+.desktop-nav a,
+.mobile-nav a {
+  position: relative;
+  color: var(--text);
   font-size: 14px;
-  font-weight: 500;
-
+  font-weight: 600;
+  padding-bottom: 4px;
   transition: color 0.2s ease;
 }
 
-.desktop-nav a:hover {
+.desktop-nav a::after,
+.mobile-nav a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+
+.desktop-nav a:hover,
+.mobile-nav a:hover,
+.desktop-nav a.active,
+.mobile-nav a.active {
   color: var(--primary);
+}
+
+.desktop-nav a.active::after,
+.mobile-nav a.active::after {
+  transform: scaleX(1);
+}
+
+/* =========================================
+   NAVBAR SEARCH
+   ========================================= */
+
+.navbar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  flex: 0 1 320px;
+  min-width: 220px;
+  margin-left: auto;
+
+  height: 40px;
+  padding: 0 4px 0 12px;
+
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.navbar-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18);
+}
+
+.navbar-search-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--secondary-text);
+}
+
+.navbar-search-icon svg,
+.navbar-search-submit svg {
+  width: 100%;
+  height: 100%;
+}
+
+.navbar-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.navbar-search input::placeholder {
+  color: #64748B;
+}
+
+/* Remove the native clear button so the field stays tidy */
+.navbar-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.navbar-search-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 32px;
+  height: 32px;
+
+  border: none;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--white);
+
+  transition: background 0.2s ease;
+}
+
+.navbar-search-submit:hover {
+  background: #C2410C;
+}
+
+.navbar-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* =========================================
@@ -217,53 +344,90 @@ img {
    ========================================= */
 
 .navbar-actions {
-  margin-left: auto;
-
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.login-button,
+.dashboard-button,
+.post-button,
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease;
 }
 
 .login-button {
-  border: none;
-  background: transparent;
-
+  border: 1.5px solid var(--border);
+  background: var(--white);
   color: var(--text);
-
-  font-size: 14px;
-  font-weight: 600;
-
-  padding: 10px 8px;
 }
 
 .login-button:hover {
+  background: var(--light-indigo);
+  border-color: var(--primary);
   color: var(--primary);
 }
 
-.post-button {
+.post-button,
+.dashboard-button {
   border: none;
-
   background: var(--primary);
   color: var(--white);
-
-  border-radius: 7px;
-
-  padding: 11px 17px;
-
-  font-size: 13px;
-  font-weight: 600;
-
-  transition:
-    background 0.2s ease,
-    transform 0.2s ease;
 }
 
-.post-button:hover {
-  background: var(--primary-hover);
+.post-button:hover,
+.dashboard-button:hover {
+  background: #C2410C;
+  color: var(--white);
 }
 
-.post-button:active {
+.post-button:active,
+.dashboard-button:active,
+.login-button:active,
+.logout-button:active {
   transform: scale(0.98);
+}
+
+.logout-button {
+  border: 1.5px solid var(--text);
+  background: var(--white);
+  color: var(--text);
+}
+
+.logout-button:hover {
+  background: var(--light-indigo);
+  border-color: var(--text);
+  color: var(--text);
+}
+
+/* =========================================
+   FOCUS VISIBILITY
+   ========================================= */
+
+.navbar a:focus-visible,
+.navbar button:focus-visible,
+.navbar input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.navbar-search input:focus-visible {
+  outline: none;
 }
 
 /* =========================================
@@ -277,14 +441,21 @@ img {
 
   width: 40px;
   height: 40px;
+  padding: 0;
+
+  align-items: center;
+  justify-content: center;
 
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 10px;
 
   background: var(--white);
   color: var(--text);
+}
 
-  font-size: 20px;
+.mobile-menu-button svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* =========================================
@@ -299,23 +470,62 @@ img {
    TABLET
    ========================================= */
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .desktop-nav {
     gap: 18px;
-    margin-left: 35px;
+    margin-left: 4px;
   }
 
-  .desktop-nav a {
-    font-size: 13px;
+  .navbar-search {
+    min-width: 170px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .navbar-container {
+    gap: 14px;
+  }
+
+  .navbar-search {
+    min-width: 150px;
+    max-width: 210px;
   }
 
   .navbar-actions {
-    gap: 10px;
+    gap: 8px;
   }
 
-  .post-button {
-    padding: 10px 13px;
+  .login-button,
+  .dashboard-button,
+  .post-button,
+  .logout-button {
+    padding: 0 12px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .nav-link-services {
+    display: none;
+  }
+
+  .navbar-search {
+    min-width: 130px;
+  }
+}
+
+@media (max-width: 800px) {
+  .nav-link-suppliers {
+    display: none;
+  }
+
+  .desktop-nav {
+    gap: 12px;
+    margin-left: 0;
+  }
+
+  .navbar-search {
+    min-width: 110px;
   }
 }
 
@@ -323,103 +533,112 @@ img {
    MOBILE
    ========================================= */
 
-@media (max-width: 700px) {
-  .navbar {
-    height: 64px;
+@media (max-width: 768px) {
+  :root {
+    --navbar-height: 64px;
   }
 
   .navbar-container {
     width: calc(100% - 28px);
+    gap: 12px;
   }
 
   .navbar-logo {
     font-size: 20px;
   }
 
-  .logo-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 17px;
-  }
-
   .desktop-nav,
+  .navbar-search,
   .navbar-actions {
     display: none;
   }
 
   .mobile-menu-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-flex;
   }
 
   .mobile-menu {
     position: absolute;
-
-    top: 64px;
+    top: 100%;
     left: 0;
-
+    right: 0;
     width: 100%;
+    max-height: calc(100dvh - var(--navbar-height));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
 
-    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 
+    padding: 16px;
     background: var(--white);
-
     border-bottom: 1px solid var(--border);
+    box-shadow: 0 12px 25px rgba(23, 37, 84, 0.1);
+  }
 
-    box-shadow: 0 8px 20px rgba(30, 58, 138, 0.06);
+  .mobile-search {
+    display: flex;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-left: 0;
+  }
 
+  .mobile-nav {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
-  .mobile-menu > a {
-    padding: 13px 10px;
-
-    color: var(--text);
-
+  .mobile-nav a {
+    padding: 12px 10px;
+    border-radius: 8px;
     font-size: 15px;
-    font-weight: 500;
-
-    border-radius: 6px;
   }
 
-  .mobile-menu > a:hover {
+  .mobile-nav a::after {
+    display: none;
+  }
+
+  .mobile-nav a:hover,
+  .mobile-nav a.active {
     background: var(--light-indigo);
-    color: var(--primary);
   }
 
   .mobile-actions {
     display: flex;
     flex-direction: column;
-
-    gap: 10px;
-
-    margin-top: 10px;
-    padding-top: 12px;
-
+    gap: 12px;
+    margin-top: 2px;
+    padding-top: 14px;
     border-top: 1px solid var(--border);
   }
 
-  .mobile-login-button {
+  .mobile-actions .login-button,
+  .mobile-actions .dashboard-button,
+  .mobile-actions .post-button,
+  .mobile-actions .logout-button {
     width: 100%;
-
-    padding: 11px;
-
-    background: var(--white);
-
-    border: 1px solid var(--border);
-    border-radius: 7px;
-
-    color: var(--text);
-
-    font-weight: 600;
+    padding: 0 16px;
+    font-size: 14px;
   }
+}
 
-  .mobile-post-button {
-    width: 100%;
-    padding: 12px;
+@media (prefers-reduced-motion: reduce) {
+  .navbar,
+  .navbar-search,
+  .navbar-search-submit,
+  .login-button,
+  .dashboard-button,
+  .post-button,
+  .logout-button,
+  .desktop-nav a,
+  .desktop-nav a::after,
+  .mobile-nav a,
+  .mobile-nav a::after {
+    transition: none;
   }
 }
 
@@ -11600,78 +11819,8 @@ main:has(> h1) > section > a span {
   }
 }
 
-.dashboard-button {
-display: inline-flex;
-align-items: center;
-justify-content: center;
-padding: 10px 18px;
-border-radius: 8px;
-background: #EA580C;
-color: #FFFFFF;
-text-decoration: none;
-font-weight: 600;
-transition: 0.2s ease;
-}
-
-.dashboard-button:hover {
-background: #EA580C;
-}
-
-.logout-button {
-  border: 1.5px solid var(--text);
-  background: transparent;
-  color: var(--text);
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.logout-button:hover {
-  background: rgba(30, 58, 138, 0.06);
-  border-color: var(--text);
-}
-
-.mobile-dashboard-button {
-display: block;
-width: 100%;
-padding: 12px 16px;
-border-radius: 8px;
-background: #EA580C;
-color: #FFFFFF;
-text-decoration: none;
-text-align: center;
-font-weight: 600;
-}
-
-.mobile-logout-button {
-width: 100%;
-padding: 12px 16px;
-border: 1px solid #BFDBFE;
-border-radius: 8px;
-background: #FFFFFF;
-color: #1E3A8A;
-font-weight: 600;
-cursor: pointer;
-}
-
-.mobile-logout-button:hover {
-background: #FFFFFF;
-}
-
-@media (max-width: 768px) {
-.navbar-actions {
-display: none;
-}
-
-.mobile-actions {
-display: flex;
-flex-direction: column;
-gap: 10px;
-margin-top: 15px;
-}
-}
+/* Navbar buttons and mobile menu actions are defined in the NAVBAR
+   section near the top of this file. */
 
 
 
@@ -14543,13 +14692,14 @@ html {
   scroll-behavior: smooth;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
+  scroll-padding-top: var(--navbar-height);
 }
 
 body {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   width: 100%;
 }
 
@@ -16074,47 +16224,8 @@ section {
 
 
 
-/* =================================
-   FIXED STICKY NAVBAR
-================================= */
-
-.navbar {
-  position: sticky;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: 9999;
-  background: #FFFFFF;
-  box-shadow: 0 3px 15px rgba(23, 37, 84, 0.06);
-}
-
-/* Anchor scroll position below navbar */
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 85px;
-}
-
-/* Mobile menu */
-
-.mobile-menu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  z-index: 9999;
-  background: #FFFFFF;
-  box-shadow: 0 12px 25px rgba(23, 37, 84, 0.1);
-}
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 85px;
-}
-
-.page-scroll > .scroll-section {
-  scroll-margin-top: 85px;
-}
+/* Sticky navbar, its offset and anchor padding are defined in the NAVBAR
+   section near the top of this file. */
 
 
 
@@ -16318,7 +16429,9 @@ html {
   background: #FFFFFF;
   color: var(--about-ink);
   font-family: "DM Sans", sans-serif;
-  overflow: hidden;
+  /* `clip` (not `hidden`) keeps this wrapper from becoming a scroll
+     container, which would break the sticky navbar. */
+  overflow-x: clip;
 }
 
 .about-page *,
@@ -21913,23 +22026,11 @@ html {
 }
 
 /* =====================================================
-   99ACRES-STYLE HOMEPAGE — HERO + TRANSPARENT NAVBAR
+   HOMEPAGE HERO
 ===================================================== */
 
-/* --- Hero bleeds to the very top behind the transparent navbar at
-       scroll 0; once scrolled, the solid white navbar sits over it --- */
-
-.hero-redesign {
-   margin-top: -68px;  /* calc(-1 * var(--navbar-height)) */
-  padding-top: 0;
-}
-
-@media (max-width: 700px) {
-  .hero-redesign {
-    /* navbar is 64px tall at ≤700px (its own media rule) */
-    margin-top: -64px;
-  }
-}
+/* The navbar now sits in normal flow above the hero, so the hero starts
+   directly below it — no negative margin / overlay compensation needed. */
 
 .hero-slider {
   margin: 0 calc(50% - 50vw) 0;
@@ -22460,81 +22561,6 @@ html {
     animation: none !important;
     transform: none !important;
   }
-}
-
-/* --- Transparent navbar at the homepage top, over the image:
-       the image bleeds up behind it, so the text/CTA turn white.
-       On scroll the class is dropped → solid white, border, shadow. --- */
-
-.navbar {
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease,
-    border-color 0.3s ease;
-}
-
-.navbar.navbar-over-hero {
-  background: transparent;
-  border-bottom-color: transparent;
-  box-shadow: none;
-}
-
-.navbar.navbar-over-hero .navbar-logo {
-  color: #FFFFFF;
-  text-shadow: 0 1px 6px rgba(23, 37, 84, 0.35);
-}
-
-.navbar.navbar-over-hero .desktop-nav a {
-  color: rgba(255, 255, 255, 0.94);
-  text-shadow: 0 1px 5px rgba(23, 37, 84, 0.35);
-}
-
-.navbar.navbar-over-hero .desktop-nav a:hover {
-  color: #FFFFFF;
-}
-
-.navbar.navbar-over-hero .login-button {
-  color: #FFFFFF;
-  text-shadow: 0 1px 5px rgba(23, 37, 84, 0.35);
-}
-
-.navbar.navbar-over-hero .login-button:hover {
-  color: #FFFFFF;
-  opacity: 0.85;
-}
-
-.navbar.navbar-over-hero .post-button {
-  background: #FFFFFF;
-  color: #2563EB;
-  box-shadow: 0 4px 14px rgba(23, 37, 84, 0.18);
-}
-
-.navbar.navbar-over-hero .post-button:hover {
-  background: #FFEDD5;
-}
-
-.navbar.navbar-over-hero .dashboard-button {
-  color: #FFFFFF;
-  text-shadow: 0 1px 5px rgba(23, 37, 84, 0.35);
-}
-
-.navbar.navbar-over-hero .logout-button {
-  background: transparent;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  color: #FFFFFF;
-  text-shadow: none;
-}
-
-.navbar.navbar-over-hero .logout-button:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.7);
-  color: #FFFFFF;
-}
-
-.navbar.navbar-over-hero .mobile-menu-button {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.55);
-  color: #FFFFFF;
 }
 
 /* Floating hero labels are hidden behind the full-bleed slider —
