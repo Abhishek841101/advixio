@@ -79,17 +79,20 @@ export default function CategoryGrid({ slug, categoryName }) {
         }
 
         // Keep every category page useful: when the category has no
-        // listings, show recent marketplace products instead of an
-        // empty results panel.
+        // listings, show marketplace products instead of an empty
+        // results panel. These follow the same oldest-first order as
+        // category listings.
         try {
           const popular = await fetchJson(
-            `${API_URL}/products?limit=${FALLBACK_COUNT}`,
+            `${API_URL}/products?limit=${FALLBACK_COUNT}&sort=oldest`,
             "Popular products"
           );
 
           if (cancelled) return;
 
-          setProducts(popular.slice(0, FALLBACK_COUNT));
+          setProducts(
+            sortOldestFirst(popular).slice(0, FALLBACK_COUNT)
+          );
           setIsFallback(popular.length > 0);
         } catch (fallbackError) {
           if (cancelled) return;
