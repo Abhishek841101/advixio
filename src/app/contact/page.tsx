@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
 
 const EMAIL = "support@advixio360.com";
 const PHONE = "+918530955850";
@@ -29,7 +31,9 @@ export default function ContactPage() {
   }
 
   return (
-    <main className="contact-page min-h-screen overflow-hidden bg-[#1E3A8A] text-white">
+    <>
+      <Navbar />
+      <main className="contact-page min-h-screen overflow-hidden bg-[#1E3A8A] text-white">
       <style jsx>{`
         .contact-page {
           --accent: #93C5FD;
@@ -827,11 +831,9 @@ export default function ContactPage() {
       Explore marketplace →
     </Link>
   </div>
-
-  <p className="mx-auto mt-8 max-w-7xl text-center text-xs text-[#2563EB]">
-    © {new Date().getFullYear()} Advixio. All rights reserved.
-  </p>
 </section>
     </main>
+    <Footer />
+    </>
   );
 }

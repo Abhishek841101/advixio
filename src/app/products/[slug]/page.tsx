@@ -1721,8 +1721,9 @@ export default async function ProductDetailPage({ params }: Props) {
 
             <ProductDetailTabs
   description={
+    product.description?.trim() ||
     product.shortDescription?.trim() ||
-    "No product description available."
+    ""
   }
   customFields={customFieldData}
   specifications={specificationData}
