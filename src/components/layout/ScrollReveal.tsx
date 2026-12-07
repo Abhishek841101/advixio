@@ -49,7 +49,11 @@ export default function ScrollReveal({
         });
       },
       {
-        threshold: 0.08,
+        // Reveal as soon as any part of the element enters the viewport.
+        // A percentage threshold hides very tall sections (for example a
+        // supplier catalogue with hundreds of products) because the visible
+        // portion can never reach that percentage of their total height.
+        threshold: 0,
         rootMargin: "0px 0px -35px 0px",
       }
     );
