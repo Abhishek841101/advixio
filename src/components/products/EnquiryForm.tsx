@@ -4,6 +4,14 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
+import TrackedContactLink from "@/components/products/ProductContactActions";
+import {
+  buildProductUrl,
+  buildTelUrl,
+  buildWhatsAppUrl,
+  getContactNumbers,
+} from "@/lib/contact";
+
 type Product = {
   _id: string;
   name: string;
@@ -13,6 +21,9 @@ type Product = {
   images?: string[];
   price?: number;
   unit?: string;
+  category?: {
+    name?: string;
+  } | null;
   seller?: {
     _id?: string;
     name?: string;
@@ -54,32 +65,6 @@ function getSupplierName(product: Product) {
     product.seller?.name?.trim() ||
     "Supplier"
   );
-}
-
-function getSupplierPhone(product: Product) {
-  return product.seller?.phone?.trim() || "";
-}
-
-function getWhatsAppNumber(phone: string) {
-  let digits = phone.replace(/\D/g, "");
-
-  if (digits.startsWith("00")) {
-    digits = digits.slice(2);
-  }
-
-  // Indian 10-digit mobile number
-  if (digits.length === 10) {
-    digits = `91${digits}`;
-  } else if (digits.length === 11 && digits.startsWith("0")) {
-    digits = `91${digits.slice(1)}`;
-  }
-
-  // Only return a valid-looking international number.
-  if (digits.length < 10 || digits.length > 15) {
-    return "";
-  }
-
-  return digits;
 }
 
 export default function EnquiryForm({ slug }: Props) {
@@ -247,8 +232,6 @@ export default function EnquiryForm({ slug }: Props) {
   }
 
   const supplierName = getSupplierName(product);
-  const supplierPhone = getSupplierPhone(product);
-  const whatsAppNumber = getWhatsAppNumber(supplierPhone);
 
   const image = product.images?.find(
     (item) => typeof item === "string" && item.trim()
@@ -262,13 +245,13 @@ export default function EnquiryForm({ slug }: Props) {
     .filter(Boolean)
     .join(", ");
 
-  const whatsAppMessage = encodeURIComponent(
-    `Hello ${supplierName}, I am interested in ${product.name} on Advixio360. Please share product details and quotation.`
-  );
-
-  const whatsAppUrl = whatsAppNumber
-    ? `https://wa.me/${whatsAppNumber}?text=${whatsAppMessage}`
-    : "";
+  const contact = getContactNumbers(product, null);
+  const callUrl = buildTelUrl(contact.call);
+  const whatsAppUrl = buildWhatsAppUrl({
+    number: contact.whatsapp,
+    product,
+    productUrl: buildProductUrl(product.slug),
+  });
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 sm:py-12">
@@ -528,34 +511,37 @@ export default function EnquiryForm({ slug }: Props) {
               )}
 
               <div className="mt-5 space-y-3">
-                {supplierPhone ? (
-                  <a
-                    href={`tel:${supplierPhone.replace(/[^\d+]/g, "")}`}
-                    className="flex min-h-12 items-center justify-center rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
-                  >
-                    Call Supplier
-                  </a>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 p-3 text-sm leading-5 text-slate-500">
-                    Supplier phone number is not available.
-                  </p>
-                )}
+                <TrackedContactLink
+                  channel="call"
+                  href={callUrl}
+                  className="flex min-h-12 items-center justify-center rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
+                  ariaLabel={`Call ${supplierName} about ${product.name}`}
+                  product={{
+                    id: product._id,
+                    name: product.name,
+                    category: product.category?.name || "",
+                    slug: product.slug,
+                  }}
+                  contactSource={contact.source}
+                >
+                  Call Supplier
+                </TrackedContactLink>
 
-                {whatsAppUrl ? (
-                  <a
-                    href={whatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-12 items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
-                  >
-                    Chat on WhatsApp
-                  </a>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 p-3 text-sm leading-5 text-slate-500">
-                    WhatsApp contact is unavailable because the
-                    supplier has not provided a usable phone number.
-                  </p>
-                )}
+                <TrackedContactLink
+                  channel="whatsapp"
+                  href={whatsAppUrl}
+                  className="flex min-h-12 items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
+                  ariaLabel={`Chat on WhatsApp about ${product.name}`}
+                  product={{
+                    id: product._id,
+                    name: product.name,
+                    category: product.category?.name || "",
+                    slug: product.slug,
+                  }}
+                  contactSource={contact.source}
+                >
+                  Chat on WhatsApp
+                </TrackedContactLink>
               </div>
 
               <div className="mt-5 border-t border-slate-100 pt-4">

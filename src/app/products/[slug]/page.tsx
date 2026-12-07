@@ -994,6 +994,13 @@ import Footer from "@/components/layout/Footer";
 import ProductImageGallery from "@/components/products/ProductImageGallery";
 // import ProductDescription from "@/components/products/ProductDescription";
 import ProductDetailTabs from "@/components/products/ProductDetailTabs";
+import TrackedContactLink from "@/components/products/ProductContactActions";
+import {
+  buildTelUrl,
+  buildWhatsAppUrl,
+  DEFAULT_CONTACT,
+  getContactNumbers,
+} from "@/lib/contact";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -1069,11 +1076,21 @@ type SupplierProductsResponse = {
   };
 };
 
+type PublicSettingsResponse = {
+  success?: boolean;
+  data?: {
+    whatsappNumber?: string;
+    callNumber?: string;
+  } | null;
+};
+
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
 
-const SITE_URL = "https://advixio360.com";
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://advixio360.com"
+).replace(/\/+$/, "");
 
 /* =====================================================
    GET PRODUCT
@@ -1132,6 +1149,44 @@ async function getSupplierProducts(
   } catch (error) {
     console.error("Supplier products fetch error:", error);
     return [];
+  }
+}
+
+/* =====================================================
+   GET PUBLIC CONTACT SETTINGS
+===================================================== */
+
+async function getPublicSettings(): Promise<{
+  whatsappNumber: string;
+  callNumber: string;
+}> {
+  const defaults = {
+    whatsappNumber: DEFAULT_CONTACT,
+    callNumber: DEFAULT_CONTACT,
+  };
+
+  try {
+    const response = await fetch(`${API_URL}/settings/public`, {
+      next: { revalidate: 60 },
+    });
+
+    if (!response.ok) {
+      return defaults;
+    }
+
+    const result = (await response.json()) as PublicSettingsResponse;
+
+    if (!result.success || !result.data) {
+      return defaults;
+    }
+
+    return {
+      whatsappNumber: result.data.whatsappNumber || DEFAULT_CONTACT,
+      callNumber: result.data.callNumber || DEFAULT_CONTACT,
+    };
+  } catch (error) {
+    console.error("Public settings fetch error:", error);
+    return defaults;
   }
 }
 
@@ -1262,20 +1317,6 @@ function getFieldName(field: Specification | CustomField) {
   return field.name?.trim() || field.label?.trim() || "";
 }
 
-function getPhoneNumber(product: Product) {
-  const rawPhone = product.seller?.phone || "";
-
-  let phone = String(rawPhone).replace(/\D/g, "");
-
-  if (phone.length === 10) {
-    phone = `91${phone}`;
-  } else if (phone.length === 11 && phone.startsWith("0")) {
-    phone = `91${phone.slice(1)}`;
-  }
-
-  return phone.length >= 11 && phone.length <= 15 ? phone : "";
-}
-
 function makeSupplierSlug(product: Product, supplierName: string) {
   // Prefer the actual supplier slug returned by the backend.
   // This should match the /suppliers/[slug] profile route.
@@ -1312,10 +1353,10 @@ export default async function ProductDetailPage({ params }: Props) {
   const supplierIdentifier =
     product.seller?.slug || product.seller?._id;
 
-  const supplierProducts = await getSupplierProducts(
-    supplierIdentifier,
-    product
-  );
+  const [settings, supplierProducts] = await Promise.all([
+    getPublicSettings(),
+    getSupplierProducts(supplierIdentifier, product),
+  ]);
 
   const specifications = Array.isArray(product.specifications)
     ? product.specifications.filter(
@@ -1339,12 +1380,18 @@ export default async function ProductDetailPage({ params }: Props) {
 
   const supplierName = getSupplierName(product);
   const supplierLocation = getLocation(product);
-  const phone = getPhoneNumber(product);
   const supplierCompanySlug = makeSupplierSlug(product, supplierName);
 
-  const whatsappMessage = encodeURIComponent(
-    `Hello, I am interested in ${product.name}. Please share the price and product details.`
-  );
+  const contact = getContactNumbers(product, settings);
+  const callUrl = buildTelUrl(contact.call);
+  const contactProductUrl = `${SITE_URL}/products/${encodeURIComponent(
+    product.slug
+  )}`;
+  const whatsappUrl = buildWhatsAppUrl({
+    number: contact.whatsapp,
+    product,
+    productUrl: contactProductUrl,
+  });
 
   const enquiryUrl =
     `/products/${encodeURIComponent(product.slug)}/enquiry`;
@@ -1557,31 +1604,37 @@ export default async function ProductDetailPage({ params }: Props) {
             {/* DESKTOP PRODUCT ACTIONS */}
 
             <div className="product-actions">
-              <a
-                href={phone ? `tel:+${phone}` : undefined}
-                className={`contact-supplier-button ${
-                  !phone ? "is-disabled" : ""
-                }`}
-                aria-disabled={!phone}
+              <TrackedContactLink
+                channel="call"
+                href={callUrl}
+                className="contact-supplier-button"
+                ariaLabel={`Call supplier about ${productName}`}
+                product={{
+                  id: product._id,
+                  name: productName,
+                  category: categoryName || "",
+                  slug: product.slug,
+                }}
+                contactSource={contact.source}
               >
                 Call Supplier
-              </a>
+              </TrackedContactLink>
 
-              <a
-                href={
-                  phone
-                    ? `https://wa.me/${phone}?text=${whatsappMessage}`
-                    : undefined
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`whatsapp-supplier-button ${
-                  !phone ? "is-disabled" : ""
-                }`}
-                aria-disabled={!phone}
+              <TrackedContactLink
+                channel="whatsapp"
+                href={whatsappUrl}
+                className="whatsapp-supplier-button"
+                ariaLabel={`Chat on WhatsApp about ${productName}`}
+                product={{
+                  id: product._id,
+                  name: productName,
+                  category: categoryName || "",
+                  slug: product.slug,
+                }}
+                contactSource={contact.source}
               >
                 WhatsApp
-              </a>
+              </TrackedContactLink>
 
               <Link
                 href={enquiryUrl}
@@ -1881,13 +1934,22 @@ export default async function ProductDetailPage({ params }: Props) {
               </p>
             )}
 
-            <Link
-              href={`/suppliers/${encodeURIComponent(supplierCompanySlug)}`}
+            <TrackedContactLink
+              channel="call"
+              href={callUrl}
               className="supplier-contact-button"
+              ariaLabel={`Call ${supplierName} about ${productName}`}
+              product={{
+                id: product._id,
+                name: productName,
+                category: categoryName || "",
+                slug: product.slug,
+              }}
+              contactSource={contact.source}
             >
               Contact Supplier
               <span aria-hidden="true"> ↗</span>
-            </Link>
+            </TrackedContactLink>
           </aside>
         </section>
 
@@ -1917,33 +1979,39 @@ export default async function ProductDetailPage({ params }: Props) {
       {/* MOBILE FIXED ACTION BAR */}
 
       <div className="mobile-product-action-bar">
-        <a
-          href={phone ? `tel:+${phone}` : undefined}
-          className={`mobile-action-call ${
-            !phone ? "is-disabled" : ""
-          }`}
-          aria-disabled={!phone}
+        <TrackedContactLink
+          channel="call"
+          href={callUrl}
+          className="mobile-action-call"
+          ariaLabel={`Call about ${productName}`}
+          product={{
+            id: product._id,
+            name: productName,
+            category: categoryName || "",
+            slug: product.slug,
+          }}
+          contactSource={contact.source}
         >
           <span className="mobile-action-icon">☎</span>
           <span>Call</span>
-        </a>
+        </TrackedContactLink>
 
-        <a
-          href={
-            phone
-              ? `https://wa.me/${phone}?text=${whatsappMessage}`
-              : undefined
-          }
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`mobile-action-whatsapp ${
-            !phone ? "is-disabled" : ""
-          }`}
-          aria-disabled={!phone}
+        <TrackedContactLink
+          channel="whatsapp"
+          href={whatsappUrl}
+          className="mobile-action-whatsapp"
+          ariaLabel={`Chat on WhatsApp about ${productName}`}
+          product={{
+            id: product._id,
+            name: productName,
+            category: categoryName || "",
+            slug: product.slug,
+          }}
+          contactSource={contact.source}
         >
           <span className="mobile-action-icon">◉</span>
           <span>WhatsApp</span>
-        </a>
+        </TrackedContactLink>
 
         <Link
           href={enquiryUrl}

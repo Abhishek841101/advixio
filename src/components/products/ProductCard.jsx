@@ -4,35 +4,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
-function getPhoneNumber(product) {
-  const rawPhone =
-    product?.seller?.phone ||
-    product?.seller?.mobile ||
-    product?.seller?.phoneNumber ||
-    product?.seller?.contactNumber ||
-    product?.seller?.contact?.phone ||
-    product?.seller?.contact?.mobile ||
-    product?.sellerPhone ||
-    product?.supplierPhone ||
-    product?.supplier?.phone ||
-    product?.supplier?.mobile ||
-    product?.phone ||
-    "";
-
-  let number = String(rawPhone).replace(/\D/g, "");
-
-  if (number.startsWith("00")) {
-    number = number.slice(2);
-  }
-
-  if (number.length === 10) {
-    number = `91${number}`;
-  } else if (number.length === 11 && number.startsWith("0")) {
-    number = `91${number.slice(1)}`;
-  }
-
-  return number;
-}
+import TrackedContactLink from "@/components/products/ProductContactActions";
+import {
+  buildProductUrl,
+  buildTelUrl,
+  buildWhatsAppUrl,
+  getContactNumbers,
+} from "@/lib/contact";
 
 function formatPhoneNumber(number) {
   if (!number) return "";
@@ -95,17 +73,19 @@ export default function ProductCard({ product }) {
     product.minimumOrderQuantity ||
     1;
 
-  const phone = getPhoneNumber(product);
-  const displayPhone = formatPhoneNumber(phone);
-
-  const message = encodeURIComponent(
-    `Hello, I am interested in ${product.name}. Please share the price and product details.`
-  );
-
   const category =
     product.subcategory ||
     product.category?.name ||
     "Industrial Product";
+
+  const contact = getContactNumbers(product, null);
+  const callUrl = buildTelUrl(contact.call);
+  const displayPhone = formatPhoneNumber(contact.call);
+  const whatsappUrl = buildWhatsAppUrl({
+    number: contact.whatsapp,
+    product,
+    productUrl: buildProductUrl(slug),
+  });
 
   return (
     <article className="adv-product-card">
@@ -213,61 +193,63 @@ export default function ProductCard({ product }) {
         </div>
 
         <div className="adv-product-actions">
-          {phone ? (
-            <a
-              href={`tel:+${phone}`}
-              className="adv-call-button"
-              aria-label={`Call ${supplierName} at ${displayPhone}`}
+          <TrackedContactLink
+            channel="call"
+            href={callUrl}
+            className="adv-call-button"
+            ariaLabel={`Call ${supplierName} about ${product.name} at ${displayPhone}`}
+            product={{
+              id: product._id,
+              name: product.name,
+              category,
+              slug,
+            }}
+            contactSource={contact.source}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="19"
+              height="19"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="19"
-                height="19"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.08 9.92a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.69a2 2 0 0 1 1.74 2.03Z" />
-              </svg>
-              Call
-            </a>
-          ) : (
-            <span className="adv-contact-unavailable">
-              Call unavailable
-            </span>
-          )}
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.08 9.92a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.69a2 2 0 0 1 1.74 2.03Z" />
+            </svg>
+            Call
+          </TrackedContactLink>
 
-          {phone ? (
-            <a
-              href={`https://wa.me/${phone}?text=${message}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="adv-whatsapp-button"
-              aria-label={`WhatsApp ${supplierName} at ${displayPhone}`}
+          <TrackedContactLink
+            channel="whatsapp"
+            href={whatsappUrl}
+            className="adv-whatsapp-button"
+            ariaLabel={`Chat on WhatsApp about ${product.name} with ${supplierName}`}
+            product={{
+              id: product._id,
+              name: product.name,
+              category,
+              slug,
+            }}
+            contactSource={contact.source}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
-              </svg>
-              WhatsApp
-            </a>
-          ) : (
-            <span className="adv-contact-unavailable">
-              WhatsApp unavailable
-            </span>
-          )}
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
+            </svg>
+            WhatsApp
+          </TrackedContactLink>
         </div>
       </div>
     </article>
