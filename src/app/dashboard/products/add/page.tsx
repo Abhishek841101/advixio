@@ -614,7 +614,18 @@ export default function AddProductPage() {
       }
 
       if (!response.ok) {
-        throw new Error("Failed to download template.");
+        let message = `Failed to download template (${response.status}).`;
+        const contentType = response.headers.get("content-type") || "";
+
+        if (contentType.includes("application/json")) {
+          const data = await response.json().catch(() => null);
+          if (data?.message) message = data.message;
+        } else {
+          const text = await response.text().catch(() => "");
+          if (text && text.length < 200) message = text;
+        }
+
+        throw new Error(message);
       }
 
       const blob = await response.blob();
