@@ -59,6 +59,7 @@ type ProductLike = {
   brand?: string;
   model?: string;
   subcategory?: string;
+  companyName?: string;
   category?: { name?: string; slug?: string } | null;
   seller?: { companyName?: string; name?: string; city?: string; state?: string } | null;
   location?: { city?: string; state?: string } | null;
@@ -71,16 +72,13 @@ type SupplierLike = {
   city?: string;
   state?: string;
 };
-type DataCache = { products: ProductLike[] | null; suppliers: SupplierLike[] | null };
+type DataCache = { suppliers: SupplierLike[] | null };
 
 const suggestionCache = new Map<string, SuggestionGroups>();
 let categoriesCache: CategoryOption[] | null = null;
 let categoriesPromise: Promise<CategoryOption[]> | null = null;
-const dataCache: DataCache = { products: null, suppliers: null };
-const dataPromises: { products: Promise<ProductLike[]> | null; suppliers: Promise<SupplierLike[]> | null } = {
-  products: null,
-  suppliers: null,
-};
+const dataCache: DataCache = { suppliers: null };
+let suppliersPromise: Promise<SupplierLike[]> | null = null;
 
 function normalize(value: unknown): string {
   return String(value || "").trim().toLowerCase();
@@ -159,33 +157,16 @@ async function loadCategoriesOnce(): Promise<CategoryOption[]> {
   return categoriesPromise;
 }
 
-async function loadDataOnce(kind: "products"): Promise<ProductLike[]>;
-async function loadDataOnce(kind: "suppliers"): Promise<SupplierLike[]>;
-async function loadDataOnce(kind: "products" | "suppliers"): Promise<ProductLike[] | SupplierLike[]> {
-  if (dataCache[kind]) return dataCache[kind] as ProductLike[] | SupplierLike[];
-  if (dataPromises[kind]) return dataPromises[kind] as Promise<ProductLike[] | SupplierLike[]>;
-  const promise = (async () => {
-    try {
-      const endpoint = kind === "products" ? "/products" : "/suppliers";
-      const res = await fetch(`${API_URL}${endpoint}`, { cache: "no-store" });
-      const result = await res.json();
-      const list = Array.isArray(result?.data) ? (result.data as Array<Record<string, unknown>>) : [];
-      if (kind === "products") {
-        dataCache.products = list as ProductLike[];
-        return dataCache.products;
-      }
-      dataCache.suppliers = list as SupplierLike[];
-      return dataCache.suppliers;
-    } catch {
-      if (kind === "products") dataCache.products = [];
-      else dataCache.suppliers = [];
-      return [];
-    } finally {
-      dataPromises[kind] = null;
-    }
-  })();
-  dataPromises[kind] = promise as Promise<ProductLike[]> & Promise<SupplierLike[]>;
-  return promise;
+async function fetchSuggestionData(kind: "products" | "suppliers", q: string) {
+  const params = new URLSearchParams();
+  params.set("search", q);
+  params.set("limit", "5");
+  if (kind === "products") params.set("view", "card");
+  const endpoint = kind === "products" ? "/products" : "/suppliers";
+  const res = await fetch(`${API_URL}${endpoint}?${params.toString()}`, { cache: "no-store" });
+  if (!res.ok) return [];
+  const result = await res.json();
+  return Array.isArray(result?.data) ? (result.data as Array<Record<string, unknown>>) : [];
 }
 
 function tabFromPathname(pathname: string): SearchTab {
@@ -283,7 +264,24 @@ function SearchBarInner() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([loadDataOnce("products"), loadDataOnce("suppliers")]).then(() => {
+    const loadSuppliers = async () => {
+      if (dataCache.suppliers) return dataCache.suppliers;
+      if (suppliersPromise) return suppliersPromise;
+      suppliersPromise = (async () => {
+        try {
+          const res = await fetch(`${API_URL}/suppliers?limit=100`, { cache: "no-store" });
+          const result = await res.json();
+          dataCache.suppliers = Array.isArray(result?.data) ? (result.data as SupplierLike[]) : [];
+        } catch {
+          dataCache.suppliers = [];
+        } finally {
+          suppliersPromise = null;
+        }
+        return dataCache.suppliers;
+      })();
+      return suppliersPromise;
+    };
+    loadSuppliers().then(() => {
       if (alive) setDataVersion((v) => v + 1);
     });
     return () => {
@@ -293,12 +291,6 @@ function SearchBarInner() {
 
   const locationOptions = useMemo(() => {
     const set = new Set<string>();
-    (dataCache.products || []).forEach((p) => {
-      const city = String(p?.location?.city || p?.seller?.city || "").trim();
-      const state = String(p?.location?.state || p?.seller?.state || "").trim();
-      if (city) set.add(city);
-      if (state) set.add(state);
-    });
     (dataCache.suppliers || []).forEach((s) => {
       const city = String(s?.city || "").trim();
       const state = String(s?.state || "").trim();
@@ -358,19 +350,19 @@ function SearchBarInner() {
 
       setSuggestLoading(true);
       try {
-        const [prodSource, supSource] = await Promise.all([loadDataOnce("products"), loadDataOnce("suppliers")]);
         const catSource = categoriesCache || categories || [];
+        const qRaw = keyword.trim();
+        const [prodSource, supSource] = await Promise.all([
+          activeTab === "suppliers" ? Promise.resolve([]) : fetchSuggestionData("products", qRaw),
+          activeTab === "services" ? Promise.resolve([]) : fetchSuggestionData("suppliers", qRaw),
+        ]);
 
-        const productMatches = (prodSource || [])
-          .filter((p) =>
-            [p?.name, p?.brand, p?.model, p?.category?.name, p?.subcategory, p?.seller?.companyName, p?.seller?.name]
-              .some((v) => includesQuery(v, q))
-          )
+        const productMatches = (prodSource as ProductLike[])
           .slice(0, MAX_PER_GROUP)
           .map((p) => ({
             id: `p-${p._id || p.slug || p.name}`,
             label: String(p.name || "Product"),
-            sublabel: String(p?.category?.name || p?.seller?.companyName || "Product"),
+            sublabel: String(p?.category?.name || p?.seller?.companyName || p?.companyName || "Product"),
             href: p.slug ? `/products/${p.slug}` : buildSearchUrl("products", { search: p.name || q }),
           }));
 
@@ -384,8 +376,7 @@ function SearchBarInner() {
             href: buildSearchUrl("products", { category: c.slug }),
           }));
 
-        const supplierMatches = (supSource || [])
-          .filter((s) => [s?.companyName, s?.name, s?.city, s?.state].some((v) => includesQuery(v, q)))
+        const supplierMatches = (supSource as SupplierLike[])
           .slice(0, MAX_PER_GROUP)
           .map((s) => ({
             id: `s-${s._id || s.slug || s.name}`,

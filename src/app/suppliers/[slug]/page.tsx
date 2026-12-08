@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -292,8 +293,14 @@ export default async function SupplierProfilePage({ params }: Props) {
                       {profileImage ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={profileImage}
+                          src={cloudinaryUrl(profileImage, { width: 256 })}
+                          srcSet={cloudinarySrcSet(profileImage, [128, 256, 384]) || undefined}
+                          sizes="112px"
                           alt={`${companyName} profile`}
+                          loading="lazy"
+                          decoding="async"
+                          width={112}
+                          height={112}
                           className="h-full w-full object-cover"
                           referrerPolicy="no-referrer"
                         />
@@ -579,8 +586,14 @@ export default async function SupplierProfilePage({ params }: Props) {
                               {image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
-                                  src={image}
+                                  src={cloudinaryUrl(image, { width: 480 })}
+                                  srcSet={cloudinarySrcSet(image, [240, 480, 720]) || undefined}
+                                  sizes="(max-width: 640px) 92vw, (max-width: 1280px) 45vw, 320px"
                                   alt={product.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  width={480}
+                                  height={360}
                                   className="relative h-full w-full object-contain p-5 transition duration-500 group-hover:scale-105"
                                 />
                               ) : (

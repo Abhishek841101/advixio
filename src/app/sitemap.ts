@@ -121,6 +121,49 @@ async function fetchItems(
   }
 }
 
+async function fetchAllProducts(): Promise<SitemapItem[]> {
+  const all: SitemapItem[] = [];
+  const maxPages = 200;
+  try {
+    for (let page = 1; page <= maxPages; page++) {
+      const response = await fetch(
+        `${API_URL}/products?view=full&limit=100&page=${page}`,
+        { next: { revalidate: 3600 } }
+      );
+      if (!response.ok) {
+        console.error(`Sitemap products fetch failed (HTTP ${response.status})`);
+        return all;
+      }
+      const result: unknown = await response.json();
+      const items = extractItems(result).filter(
+        (item) =>
+          typeof item.slug === "string" &&
+          item.slug.trim().length > 0 &&
+          isPublicItem(item)
+      );
+      all.push(...items);
+
+      const data = result as Record<string, unknown>;
+      const pages =
+        typeof data?.pages === "number"
+          ? data.pages
+          : typeof (data?.data as Record<string, unknown> | undefined)?.pages === "number"
+            ? ((data.data as Record<string, unknown>).pages as number)
+            : undefined;
+      if (typeof pages === "number") {
+        if (page >= pages) break;
+      } else {
+        // Older backend without pagination: single response contains all products.
+        break;
+      }
+    }
+  } catch (error) {
+    console.error("Sitemap products fetch error:", error);
+    // Return whatever we collected; caller keeps static routes.
+  }
+  return all;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
@@ -146,7 +189,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // FETCH DYNAMIC DATA
   const [products, categories, suppliers, blogs] =
     await Promise.all([
-      fetchItems("/products"),
+      fetchAllProducts(),
       fetchItems("/categories"),
       fetchItems("/suppliers"),
       fetchItems("/blogs"),

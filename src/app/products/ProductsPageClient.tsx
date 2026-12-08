@@ -104,6 +104,8 @@ export default function ProductsPageClient() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverPages, setServerPages] = useState(1);
 
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -142,27 +144,58 @@ export default function ProductsPageClient() {
   }, [urlState.search, urlState.location, urlState.categoryName, urlState.invalidCategory, urlState.sort, urlState.page]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setError("");
-        const response = await fetch(`${API_URL}/products`, {
+        // Supplier-type filter is not supported by backend; keep it working by
+        // requesting a full page and filtering client-side on that result.
+        const needsClientOnlyFilter = selectedSuppliers.length > 0;
+        const params = new URLSearchParams();
+        params.set("view", needsClientOnlyFilter ? "full" : "card");
+        params.set("limit", String(needsClientOnlyFilter ? 100 : PRODUCTS_PER_PAGE));
+        params.set("page", String(needsClientOnlyFilter ? 1 : urlState.page));
+        if (urlState.search) params.set("search", urlState.search);
+        if (urlState.categorySlug) params.set("category", urlState.categorySlug);
+        if (urlState.location) params.set("location", urlState.location);
+        // Server-supported sorts only; name/price remain client-side on current result.
+        if (urlState.sort === "oldest" || urlState.sort === "newest" || urlState.sort === "popular") {
+          params.set("sort", urlState.sort);
+        }
+        const response = await fetch(`${API_URL}/products?${params.toString()}`, {
           method: "GET",
           cache: "no-store",
+          signal: controller.signal,
         });
         if (!response.ok) throw new Error("Failed to fetch products");
         const result = await response.json();
         if (!result.success) throw new Error(result.message || "Failed to fetch products");
-        setProducts(result.data || []);
+        const list = Array.isArray(result.data) ? result.data : [];
+        setProducts(list);
+        // Older backends ignore view/page/limit and return the full list with no total/pages.
+        const hasServerPagination = typeof result.total === "number" || typeof result.pages === "number";
+        if (needsClientOnlyFilter || !hasServerPagination) {
+          setServerTotal(0);
+          setServerPages(1); // client-side paginate/filter the returned list
+        } else {
+          setServerTotal(result.total as number);
+          setServerPages((result.pages as number) || 1);
+        }
       } catch (err) {
+        if ((err as Error).name === "AbortError") return;
         console.error("Products API error:", err);
         setError(err instanceof Error ? err.message : "Unable to load products");
+        setProducts([]);
+        setServerTotal(0);
+        setServerPages(1);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     fetchProducts();
-  }, []);
+    return () => controller.abort();
+  }, [urlState.page, urlState.search, urlState.categorySlug, urlState.location, urlState.sort, selectedSuppliers.length]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -243,20 +276,26 @@ export default function ProductsPageClient() {
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
+    // Search/category/location are server-driven via URL params. Keep lightweight
+    // client-side filtering only as a fallback for older backends that ignore params.
     const q = normalizeSearchKeyword(search).toLowerCase();
-    if (q) {
+    if (q && products.length > 0) {
       result = result.filter((product) => {
-        return (
-          product.name?.toLowerCase().includes(q) ||
-          product.description?.toLowerCase().includes(q) ||
-          product.shortDescription?.toLowerCase().includes(q) ||
-          product.brand?.toLowerCase().includes(q) ||
-          product.model?.toLowerCase().includes(q) ||
-          product.subcategory?.toLowerCase().includes(q) ||
-          product.category?.name?.toLowerCase().includes(q) ||
-          product.seller?.name?.toLowerCase().includes(q) ||
-          product.seller?.companyName?.toLowerCase().includes(q)
-        );
+        const hay = [
+          product.name,
+          product.description,
+          product.shortDescription,
+          product.brand,
+          product.model,
+          product.subcategory,
+          product.category?.name,
+          product.seller?.name,
+          product.seller?.companyName,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return !q || hay.includes(q);
       });
     }
 
@@ -302,13 +341,21 @@ export default function ProductsPageClient() {
     return result;
   }, [products, search, locationFilter, selectedCategories, selectedSuppliers, sort]);
 
-  const totalPages = Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE);
+  const serverMode = serverTotal > 0 || serverPages > 1;
+  const totalPages = serverMode ? Math.max(1, serverPages) : Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE);
   const safePage = totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
 
   const paginatedProducts = useMemo(() => {
+    if (serverMode) return filteredProducts; // already one page from API
     const startIndex = (safePage - 1) * PRODUCTS_PER_PAGE;
     return filteredProducts.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
-  }, [filteredProducts, safePage]);
+  }, [filteredProducts, safePage, serverMode]);
+
+  const totalCount = serverMode ? serverTotal : filteredProducts.length;
+  const startProduct = totalCount === 0 ? 0 : (safePage - 1) * PRODUCTS_PER_PAGE + 1;
+  const endProduct = serverMode
+    ? Math.min((safePage - 1) * PRODUCTS_PER_PAGE + paginatedProducts.length, totalCount)
+    : Math.min(safePage * PRODUCTS_PER_PAGE, filteredProducts.length);
 
   useEffect(() => {
     if (totalPages > 0 && currentPage > totalPages) {
@@ -326,8 +373,6 @@ export default function ProductsPageClient() {
   };
 
   const visibleCategories = showAllCategories ? categories : categories.slice(0, 8);
-  const startProduct = filteredProducts.length === 0 ? 0 : (safePage - 1) * PRODUCTS_PER_PAGE + 1;
-  const endProduct = Math.min(safePage * PRODUCTS_PER_PAGE, filteredProducts.length);
 
   const getPageNumbers = () => {
     const pages: number[] = [];
@@ -437,7 +482,7 @@ export default function ProductsPageClient() {
               <p>
                 {loading
                   ? "Loading products..."
-                  : `Showing ${startProduct}-${endProduct} of ${filteredProducts.length} products`}
+                  : `Showing ${startProduct}-${endProduct} of ${totalCount} products`}
               </p>
             </div>
             <div className="products-sort">

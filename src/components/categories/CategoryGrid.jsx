@@ -84,7 +84,7 @@ export default function CategoryGrid({ slug, categoryName }) {
         // category listings.
         try {
           const popular = await fetchJson(
-            `${API_URL}/products?limit=${FALLBACK_COUNT}&sort=oldest`,
+            `${API_URL}/products?view=card&limit=${FALLBACK_COUNT}&sort=oldest`,
             "Popular products"
           );
 

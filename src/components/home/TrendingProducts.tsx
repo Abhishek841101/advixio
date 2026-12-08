@@ -3,40 +3,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
+import { fetchProductsCached, type ProductCardItem } from "@/lib/products";
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-).replace(/\/+$/, "");
+type Product = ProductCardItem;
 
-type Product = {
-  _id: string;
-  name: string;
-  slug: string;
-  shortDescription?: string;
-  description?: string;
-  price?: number;
-  unit?: string;
-  images?: string[];
-  createdAt?: string;
-  category?: {
-    name?: string;
-  } | null;
-  seller?: {
-    name?: string;
-    companyName?: string;
-    city?: string;
-    state?: string;
-  } | null;
-  companyName?: string;
-  location?: {
-    city?: string;
-    state?: string;
-  };
+type Props = {
+  initialProducts?: Product[];
 };
 
-export default function TrendingProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function TrendingProducts({ initialProducts = [] }: Props) {
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [loading, setLoading] = useState(initialProducts.length === 0);
   const [error, setError] = useState("");
 
   /* --- Carousel controls (prev/next arrows) --- */
@@ -201,50 +179,18 @@ export default function TrendingProducts() {
   }, [products.length, loop]);
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    if (initialProducts.length > 0) return;
+    const load = async () => {
       try {
         setLoading(true);
         setError("");
-
-        const response = await fetch(`${API_URL}/products`, {
-          method: "GET",
-          cache: "no-store",
+        // Server sorts oldest-first and card view returns only card fields.
+        const result = await fetchProductsCached<Product>({
+          view: "card",
+          sort: "oldest",
+          limit: 12,
         });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch products");
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-          throw new Error(
-            result.message || "Unable to load products"
-          );
-        }
-
-        const allowedSuppliers = ["play project", "mayur computers"];
-
-        const list = (result.data || [])
-          .filter((product: Product) => {
-            const names = [
-              product.seller?.companyName,
-              product.seller?.name,
-              product.companyName,
-            ]
-              .filter(Boolean)
-              .map((value) => String(value).toLowerCase().trim());
-
-            return allowedSuppliers.some((supplier) => names.includes(supplier));
-          })
-          .slice()
-          .sort((a: Product, b: Product) => {
-            const da = a.createdAt ? new Date(a.createdAt).getTime() : Infinity;
-            const db = b.createdAt ? new Date(b.createdAt).getTime() : Infinity;
-            return da - db;
-          })
-          .slice(0, 10);
-        setProducts(list);
+        setProducts(Array.isArray(result.data) ? result.data.slice(0, 12) : []);
       } catch (err) {
         console.error("Trending products API error:", err);
         setError("Unable to load products");
@@ -254,8 +200,8 @@ export default function TrendingProducts() {
       }
     };
 
-    fetchProducts();
-  }, []);
+    void load();
+  }, [initialProducts.length]);
 
   const formatPrice = (price?: number, unit?: string) => {
     if (price === undefined || price === null) {
@@ -355,7 +301,6 @@ export default function TrendingProducts() {
                 product.location?.state ||
                 product.seller?.state ||
                 "India";
-
               const company =
                 product.seller?.companyName ||
                 product.companyName ||
@@ -372,9 +317,18 @@ export default function TrendingProducts() {
                   <div className="trending-product-image">
                     {image ? (
                       <img
-                        src={image}
+                        src={cloudinaryUrl(image, { width: 480 })}
+                        srcSet={cloudinarySrcSet(image, [240, 480, 720]) || undefined}
+                        sizes="(max-width: 640px) 72vw, (max-width: 1024px) 38vw, 280px"
                         alt={product.name}
                         loading="lazy"
+                        decoding="async"
+                        width={480}
+                        height={360}
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = "/products/product-placeholder.jpg";
+                        }}
                       />
                     ) : (
                       <div className="trending-no-image">

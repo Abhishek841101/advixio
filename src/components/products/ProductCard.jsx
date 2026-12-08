@@ -11,6 +11,7 @@ import {
   buildWhatsAppUrl,
   getContactNumbers,
 } from "@/lib/contact";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
 
 function formatPhoneNumber(number) {
   if (!number) return "";
@@ -78,6 +79,8 @@ export default function ProductCard({ product }) {
     product.category?.name ||
     "Industrial Product";
 
+  // Card view omits supplier phone; Call/WhatsApp use the default site number here.
+  // The product detail page resolves the supplier's real number.
   const contact = getContactNumbers(product, null);
   const callUrl = buildTelUrl(contact.call);
   const displayPhone = formatPhoneNumber(contact.call);
@@ -97,13 +100,17 @@ export default function ProductCard({ product }) {
         >
           <div className="adv-product-image">
             <img
-              src={currentImage}
+              src={cloudinaryUrl(currentImage, { width: 480 })}
+              srcSet={cloudinarySrcSet(currentImage, [240, 480, 720]) || undefined}
+              sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 320px"
               alt={product.name || "Product"}
               loading="lazy"
+              decoding="async"
+              width={480}
+              height={360}
               onError={(event) => {
                 event.currentTarget.onerror = null;
-                event.currentTarget.src =
-                  "/products/product-placeholder.jpg";
+                event.currentTarget.src = "/products/product-placeholder.jpg";
               }}
             />
           </div>

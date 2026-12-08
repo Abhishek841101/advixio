@@ -211,11 +211,13 @@ export default function Navbar() {
       <div className="navbar-container">
         <Link href="/" className="navbar-logo" onClick={closeMenu}>
           <img
-            src="/footerLogo.png"
+            src="/footerLogo-96.webp"
             alt="Advixio360 Logo"
             className="navbar-logo-icon"
             width={42}
             height={42}
+            fetchPriority="high"
+            decoding="async"
           />
           <span className="navbar-logo-text">Advixio360</span>
         </Link>

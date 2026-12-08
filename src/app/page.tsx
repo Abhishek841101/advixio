@@ -14,8 +14,22 @@ import ContactAdvixio from "@/components/home/ContactAdvixio";
 import FindSuppliersByCity from "@/components/home/FindSuppliersByCity";
 import FAQ from "@/components/home/FAQ";
 import Footer from "@/components/layout/Footer";
+import { fetchProducts, type ProductCardItem } from "@/lib/products";
 
-export default function Home() {
+export default async function Home() {
+  let initialProducts: ProductCardItem[] = [];
+  try {
+    const result = await fetchProducts<ProductCardItem>({
+      view: "card",
+      sort: "oldest",
+      limit: 12,
+      revalidate: 60,
+    });
+    initialProducts = Array.isArray(result.data) ? result.data.slice(0, 12) : [];
+  } catch {
+    // Client component will retry as a fallback.
+  }
+
   return (
     <>
       <Navbar />
@@ -40,7 +54,7 @@ export default function Home() {
           id="trending-products"
           className="scroll-section"
         >
-          <TrendingProducts />
+          <TrendingProducts initialProducts={initialProducts} />
         </section>
 
         {/* POST PRODUCT CTA */}

@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
 
 type Supplier = {
   _id: string;
@@ -120,8 +121,14 @@ export default async function FeaturedSuppliers() {
                     <div className="featured-supplier-avatar">
                       {supplier.profileImage ? (
                         <img
-                          src={supplier.profileImage}
+                          src={cloudinaryUrl(supplier.profileImage, { width: 128 })}
+                          srcSet={cloudinarySrcSet(supplier.profileImage, [64, 128, 256]) || undefined}
+                          sizes="64px"
                           alt={companyName}
+                          loading="lazy"
+                          decoding="async"
+                          width={64}
+                          height={64}
                         />
                       ) : (
                         <span>

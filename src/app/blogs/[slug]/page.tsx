@@ -6,6 +6,7 @@ import DOMPurify from "isomorphic-dompurify";
 import ArticleActions from "./ArticleActions";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
@@ -88,7 +89,7 @@ async function getPublishedBlogs(): Promise<Blog[]> {
 
 async function getProducts(): Promise<Product[]> {
   try {
-    const response = await fetch(`${API_URL}/products`, {
+    const response = await fetch(`${API_URL}/products?view=card&limit=8&sort=newest`, {
       next: { revalidate: 60 },
     });
     if (!response.ok) return [];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cloudinarySrcSet, cloudinaryUrl } from "@/lib/cloudinary";
 
 type Props = {
   images?: string[];
@@ -142,10 +143,17 @@ export default function ProductImageGallery({
       >
         <img
           key={currentImage}
-          src={currentImage}
+          src={cloudinaryUrl(currentImage, { width: 960 })}
+          srcSet={cloudinarySrcSet(currentImage, [480, 720, 960, 1200]) || undefined}
+          sizes="(max-width: 768px) 92vw, (max-width: 1200px) 50vw, 600px"
           alt={`${productName} image ${
             activeIndex + 1
           }`}
+          width={960}
+          height={960}
+          loading={activeIndex === 0 ? "eager" : "lazy"}
+          fetchPriority={activeIndex === 0 ? "high" : "auto"}
+          decoding="async"
           style={{
             display: "block",
             width: "100%",
@@ -159,11 +167,9 @@ export default function ProductImageGallery({
               currentImage
             );
           }}
-          onError={() => {
-            console.error(
-              "IMAGE FAILED:",
-              currentImage
-            );
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = "/products/product-placeholder.jpg";
           }}
         />
 

@@ -163,11 +163,13 @@ export default function Footer() {
         <div className="footer-brand">
           <Link href="/" className="footer-logo" style={styles.logo}>
             <img
-              src="/footerLogo.png"
+              src="/footerLogo-96.webp"
               alt="Advixio360 Logo"
               className="footer-logo-icon"
               width={42}
               height={42}
+              loading="lazy"
+              decoding="async"
               style={{
                 display: "block",
                 width: "42px",
