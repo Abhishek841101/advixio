@@ -256,17 +256,11 @@ export default function DashboardPage() {
                 <strong>Requirements</strong>
                 <span>Buyer requests</span>
               </Link>
-
-<a
-  href="https://advixio.in/login"
-  target="_blank"
-  rel="noopener noreferrer"
-  className="sd-quick"
->
-  <div className="sd-quick-icon">📇</div>
-  <strong>CRM</strong>
-  <span>Open CRM</span>
-</a>
+              <Link href="/dashboard/enquiries" className="sd-quick">
+                <div className="sd-quick-icon">✉️</div>
+                <strong>Enquiries</strong>
+                <span>Buyer leads & status</span>
+              </Link>
 
             </div>
           </section>

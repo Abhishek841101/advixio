@@ -104,6 +104,11 @@ export default function DashboardLayout({
       title: "LEADS",
       items: [
         {
+          href: "/dashboard/enquiries",
+          label: "Enquiries",
+          icon: "✉️",
+        },
+        {
           href: "/dashboard/requirements",
           label: "My Requirements",
           icon: "📋",

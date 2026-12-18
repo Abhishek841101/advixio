@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { compressImageForUpload } from "@/lib/imageCompression";
+import { gzipFileForUpload } from "@/lib/fileCompression";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -852,8 +853,17 @@ export default function AddProductPage() {
       setImporting(true);
       setImportProgress(null);
 
+      const { file: uploadFile, compressed } =
+        await gzipFileForUpload(file);
+
+      if (compressed) {
+        console.log(
+          `Excel compressed before upload: ${file.size} -> ${uploadFile.size} bytes`
+        );
+      }
+
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", uploadFile, file.name);
 
       const response = await fetch(
         `${API_URL}/products/bulk-upload`,

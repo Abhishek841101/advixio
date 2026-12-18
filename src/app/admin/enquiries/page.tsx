@@ -23,6 +23,15 @@ import {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
+type TeamMember = {
+  _id: string;
+  name: string;
+  email: string;
+  role: "superadmin" | "supplier" | "salesperson";
+  supplier?: { _id?: string; name?: string; companyName?: string } | string | null;
+  isActive: boolean;
+};
+
 type Enquiry = {
   _id: string;
   buyerName: string;
@@ -30,6 +39,7 @@ type Enquiry = {
   quantity?: string;
   message: string;
   status: "new" | "contacted" | "closed";
+  assignedTo?: { _id?: string; name?: string; email?: string; role?: string } | null;
   createdAt: string;
   product?: {
     name?: string;
@@ -39,6 +49,7 @@ type Enquiry = {
     unit?: string;
   };
   supplier?: {
+    _id?: string;
     name?: string;
     email?: string;
     phone?: string;
@@ -64,7 +75,7 @@ type Stats = {
   closed: number;
 };
 
-type StatusFilter = "all" | "new" | "closed";
+type StatusFilter = "all" | "new" | "contacted" | "closed";
 
 const initialStats: Stats = {
   total: 0,
@@ -126,6 +137,10 @@ export default function AdminEnquiriesPage() {
   const [page, setPage] = useState(1);
 
   const [stats, setStats] = useState<Stats>(initialStats);
+  const [admin, setAdmin] = useState<{ role?: string } | null>(null);
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [updatingId, setUpdatingId] = useState("");
+  const [assigningId, setAssigningId] = useState("");
   const [pagination, setPagination] =
     useState<Pagination>(initialPagination);
 
@@ -133,6 +148,45 @@ export default function AdminEnquiriesPage() {
     typeof window !== "undefined"
       ? localStorage.getItem("advixio_admin_token") || ""
       : "";
+
+  const canAssign = admin?.role === "superadmin";
+  const canEditStatus = admin?.role === "superadmin" || admin?.role === "salesperson";
+
+  const supplierIdOf = (value?: { _id?: string } | string | null) =>
+    typeof value === "string" ? value : value?._id || "";
+
+  const assignableTeam = (enquiry: Enquiry) => {
+    const supplierId = supplierIdOf(enquiry.supplier);
+    return team.filter(
+      (member) =>
+        member.isActive &&
+        member.role === "salesperson" &&
+        Boolean(supplierId) &&
+        supplierIdOf(member.supplier) === supplierId
+    );
+  };
+
+  const loadMe = async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/admin/me`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.success) setAdmin(json.admin || null);
+    } catch {}
+  };
+
+  const loadTeam = async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/admin/team`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.data)) setTeam(json.data);
+    } catch {
+      // supplier/salesperson accounts cannot list team; ignore
+    }
+  };
 
   const fetchEnquiries = useCallback(async () => {
     const token = getToken();
@@ -210,8 +264,64 @@ export default function AdminEnquiriesPage() {
   }, [page, search, status, router]);
 
   useEffect(() => {
-    fetchEnquiries();
+    const t = setTimeout(() => {
+      void loadMe();
+      void loadTeam();
+      void fetchEnquiries();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchEnquiries]);
+
+  const getAuthHeaders = () => {
+    const token = getToken();
+    return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  };
+
+  const updateStatus = async (id: string, nextStatus: "new" | "contacted" | "closed") => {
+    const token = getToken();
+    if (!token) return router.replace("/login");
+    try {
+      setUpdatingId(id);
+      const res = await fetch(`${API_URL}/enquiries/admin/${id}/status`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to update status.");
+      setEnquiries((prev) => prev.map((e) => (e._id === id ? { ...e, status: nextStatus } : e)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update status.");
+    } finally {
+      setUpdatingId("");
+    }
+  };
+
+  const assignEnquiry = async (id: string, assignedTo: string) => {
+    const token = getToken();
+    if (!token) return router.replace("/login");
+    try {
+      setAssigningId(id);
+      const res = await fetch(`${API_URL}/enquiries/admin/${id}/assign`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ assignedTo: assignedTo || null }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to assign enquiry.");
+      const updated = json.data;
+      setEnquiries((prev) =>
+        prev.map((e) =>
+          e._id === id ? { ...e, assignedTo: updated?.assignedTo || null, status: updated?.status || e.status } : e
+        )
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to assign enquiry.");
+    } finally {
+      setAssigningId("");
+    }
+  };
 
   const handleSearch = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -323,6 +433,22 @@ export default function AdminEnquiriesPage() {
             >
               ← Dashboard
             </Link>
+
+            <Link
+              href="/admin/leads"
+              className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-indigo-600"
+            >
+              Leads
+            </Link>
+
+            {canAssign && (
+              <Link
+                href="/admin/team"
+                className="flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-100"
+              >
+                Team
+              </Link>
+            )}
 
             <button
               onClick={fetchEnquiries}
@@ -489,6 +615,7 @@ export default function AdminEnquiriesPage() {
                 const waPhone = whatsappPhone(enquiry.buyerPhone || "");
                 const hasPhone = Boolean(phone.replace(/\D/g, ""));
                 const whatsappMessage = `Hello ${enquiry.buyerName}, regarding your enquiry on Advixio360.`;
+                const assignedId = enquiry.assignedTo?._id || "";
 
                 return (
                   <article
@@ -672,6 +799,65 @@ export default function AdminEnquiriesPage() {
                         <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
                           {enquiry.message || "No message provided."}
                         </p>
+                      </div>
+
+                      {/* Enquiry Management Controls */}
+                      <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
+                          Status
+                          <select
+                            value={enquiry.status}
+                            onChange={(e) =>
+                              void updateStatus(
+                                enquiry._id,
+                                e.target.value as Enquiry["status"]
+                              )
+                            }
+                            disabled={!canEditStatus || updatingId === enquiry._id}
+                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 disabled:opacity-60"
+                          >
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                        </label>
+
+                        {canAssign ? (
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
+                            Assigned To
+                            <select
+                              value={assignedId}
+                              onChange={(e) =>
+                                void assignEnquiry(enquiry._id, e.target.value)
+                              }
+                              disabled={assigningId === enquiry._id}
+                              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 disabled:opacity-60"
+                            >
+                              <option value="">Unassigned</option>
+                              {assignableTeam(enquiry).map((member) => (
+                                <option key={member._id} value={member._id}>
+                                  {member.name} ({member.role})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Assigned To
+                            </p>
+                            <p className="mt-1 truncate text-sm font-bold text-slate-700">
+                              {enquiry.assignedTo?.name || "Unassigned"}
+                            </p>
+                          </div>
+                        )}
+
+                        <Link
+                          href={`/admin/enquiries/${enquiry._id}`}
+                          className="flex items-center justify-center gap-2 self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600"
+                        >
+                          Open Enquiry <ChevronRight size={15} />
+                        </Link>
                       </div>
                     </div>
                   </article>

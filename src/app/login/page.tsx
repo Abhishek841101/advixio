@@ -488,7 +488,7 @@ export default function LoginPage() {
             );
           }
 
-          if (admin.role !== "superadmin") {
+          if (!["superadmin", "supplier", "salesperson"].includes(admin.role)) {
             throw new Error("Unauthorized admin account.");
           }
 
@@ -659,7 +659,7 @@ export default function LoginPage() {
 
         <div className="auth-footer">
           <span>
-            Don't have an account?
+            Don&apos;t have an account?
           </span>
 
           <Link href="/register">
