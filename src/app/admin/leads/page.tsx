@@ -50,6 +50,18 @@ type Note = {
   createdAt?: string;
 };
 
+type LeadStatus =
+  | "new"
+  | "cnr_1"
+  | "cnr_2"
+  | "cnr_3"
+  | "not_reachable"
+  | "switch_off"
+  | "details_shared"
+  | "office_visit"
+  | "interest"
+  | "payment_done";
+
 type Lead = {
   _id: string;
   buyerName: string;
@@ -59,7 +71,7 @@ type Lead = {
   budget?: number | null;
   message?: string;
   supplier?: SupplierRef | string | null;
-  status: "new" | "contacted" | "closed";
+  status: LeadStatus | string;
   notes?: Note[];
   assignedTo?: { _id?: string; name?: string; role?: string } | null;
   createdAt: string;
@@ -84,14 +96,36 @@ type Pagination = {
   hasPrevPage?: boolean;
 };
 
-type Stats = { total: number; new: number; contacted: number; closed: number };
-type StatusFilter = "all" | "new" | "contacted" | "closed";
+type Stats = { total: number; new: number; interest: number; paymentDone: number };
+type StatusFilter = "all" | LeadStatus;
 
-const initialStats: Stats = { total: 0, new: 0, contacted: 0, closed: 0 };
+const initialStats: Stats = { total: 0, new: 0, interest: 0, paymentDone: 0 };
 const initialPagination: Pagination = { total: 0, page: 1, limit: 20, totalPages: 1 };
 
-const statusConfig = {
+const statusOptions: { value: LeadStatus; label: string }[] = [
+  { value: "new", label: "New" },
+  { value: "cnr_1", label: "CNR 1" },
+  { value: "cnr_2", label: "CNR 2" },
+  { value: "cnr_3", label: "CNR 3" },
+  { value: "not_reachable", label: "Not Reachable" },
+  { value: "switch_off", label: "Switch Off" },
+  { value: "details_shared", label: "Details Shared" },
+  { value: "office_visit", label: "Office Visit" },
+  { value: "interest", label: "Interest" },
+  { value: "payment_done", label: "Payment Done" },
+];
+
+const statusConfig: Record<string, { label: string; style: string; dot: string }> = {
   new: { label: "New", style: "bg-blue-50 text-blue-700 ring-blue-100", dot: "bg-blue-500" },
+  cnr_1: { label: "CNR 1", style: "bg-amber-50 text-amber-700 ring-amber-100", dot: "bg-amber-500" },
+  cnr_2: { label: "CNR 2", style: "bg-amber-50 text-amber-700 ring-amber-100", dot: "bg-amber-500" },
+  cnr_3: { label: "CNR 3", style: "bg-amber-50 text-amber-700 ring-amber-100", dot: "bg-amber-500" },
+  not_reachable: { label: "Not Reachable", style: "bg-rose-50 text-rose-700 ring-rose-100", dot: "bg-rose-500" },
+  switch_off: { label: "Switch Off", style: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-500" },
+  details_shared: { label: "Details Shared", style: "bg-cyan-50 text-cyan-700 ring-cyan-100", dot: "bg-cyan-500" },
+  office_visit: { label: "Office Visit", style: "bg-violet-50 text-violet-700 ring-violet-100", dot: "bg-violet-500" },
+  interest: { label: "Interest", style: "bg-indigo-50 text-indigo-700 ring-indigo-100", dot: "bg-indigo-500" },
+  payment_done: { label: "Payment Done", style: "bg-emerald-50 text-emerald-700 ring-emerald-100", dot: "bg-emerald-500" },
   contacted: { label: "Contacted", style: "bg-amber-50 text-amber-700 ring-amber-100", dot: "bg-amber-500" },
   closed: { label: "Closed", style: "bg-emerald-50 text-emerald-700 ring-emerald-100", dot: "bg-emerald-500" },
 };
@@ -256,8 +290,8 @@ export default function AdminLeadsPage() {
         setStats({
           total: Number(result.stats.total) || 0,
           new: Number(result.stats.new) || 0,
-          contacted: Number(result.stats.contacted) || 0,
-          closed: Number(result.stats.closed) || 0,
+          interest: Number(result.stats.interest) || 0,
+          paymentDone: Number(result.stats.paymentDone) || 0,
         });
       }
     } catch (err) {
@@ -401,7 +435,7 @@ export default function AdminLeadsPage() {
     }
   };
 
-  const updateStatus = async (id: string, nextStatus: "new" | "contacted" | "closed") => {
+  const updateStatus = async (id: string, nextStatus: LeadStatus) => {
     setUpdatingId(id);
     setError("");
     try {
@@ -478,12 +512,14 @@ export default function AdminLeadsPage() {
   const statCards = [
     { title: "Total Leads", value: stats.total, icon: ClipboardList, color: "indigo" },
     { title: "New Leads", value: stats.new, icon: UserRound, color: "blue" },
-    { title: "Closed Leads", value: stats.closed, icon: ClipboardList, color: "emerald" },
+    { title: "Interest", value: stats.interest, icon: ClipboardList, color: "amber" },
+    { title: "Payment Done", value: stats.paymentDone, icon: ClipboardList, color: "emerald" },
   ];
 
   const colorClasses = {
     indigo: { bg: "bg-indigo-50", text: "text-indigo-600", line: "bg-indigo-500" },
     blue: { bg: "bg-blue-50", text: "text-blue-600", line: "bg-blue-500" },
+    amber: { bg: "bg-amber-50", text: "text-amber-600", line: "bg-amber-500" },
     emerald: { bg: "bg-emerald-50", text: "text-emerald-600", line: "bg-emerald-500" },
   };
 
@@ -506,12 +542,14 @@ export default function AdminLeadsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/admin/enquiries"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600"
-            >
-              Enquiries
-            </Link>
+            {canAssign && (
+              <Link
+                href="/admin/enquiries"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600"
+              >
+                Enquiries
+              </Link>
+            )}
             {canAssign && (
               <Link
                 href="/admin/team"
@@ -809,21 +847,21 @@ export default function AdminLeadsPage() {
             </form>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {(["all", "new", "contacted", "closed"] as StatusFilter[]).map((option) => (
+              {([{ value: "all", label: "All Leads" } as const, ...statusOptions]).map((option) => (
                 <button
-                  key={option}
+                  key={option.value}
                   type="button"
                   onClick={() => {
-                    setStatus(option);
+                    setStatus(option.value);
                     setPage(1);
                   }}
                   className={`rounded-lg px-4 py-2.5 text-xs font-bold transition ${
-                    status === option
+                    status === option.value
                       ? "bg-indigo-600 text-white shadow-sm"
                       : "border border-slate-200 bg-white text-slate-500 hover:border-indigo-200 hover:text-indigo-600"
                   }`}
                 >
-                  {option === "all" ? "All Leads" : option.charAt(0).toUpperCase() + option.slice(1)}
+                  {option.label}
                 </button>
               ))}
 
@@ -952,14 +990,14 @@ export default function AdminLeadsPage() {
                           <select
                             value={lead.status}
                             disabled={!canEditStatus || updatingId === lead._id}
-                            onChange={(e) =>
-                              void updateStatus(lead._id, e.target.value as Lead["status"])
-                            }
+                            onChange={(e) => void updateStatus(lead._id, e.target.value as LeadStatus)}
                             className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-400 disabled:opacity-60"
                           >
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="closed">Closed</option>
+                            {statusOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
                           </select>
                         </label>
 
@@ -991,7 +1029,7 @@ export default function AdminLeadsPage() {
 
                         <Link
                           href={`/admin/leads/${lead._id}`}
-                          className="flex items-center justify-center gap-2 self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-600"
+                          className="flex items-center justify-center gap-2 self-end rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-900 hover:text-white"
                         >
                           Open Lead <ChevronRight size={15} />
                         </Link>

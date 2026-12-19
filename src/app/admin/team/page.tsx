@@ -199,7 +199,7 @@ export default function AdminTeamPage() {
               Supplier accounts are view-only. Sales people see only their assigned leads under one supplier. Only Superadmin can create, assign, upload and manage the team.
             </p>
           </div>
-          <Link href="/admin/enquiries" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600">← Enquiries</Link>
+          <Link href="/admin/leads" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600">← Leads</Link>
         </div>
 
         {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}

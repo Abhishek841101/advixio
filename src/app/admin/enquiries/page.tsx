@@ -172,7 +172,11 @@ export default function AdminEnquiriesPage() {
     try {
       const res = await fetch(`${API_URL}/admin/me`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
       const json = await res.json();
-      if (res.ok && json.success) setAdmin(json.admin || null);
+      const me = json?.admin || null;
+      if (res.ok && json.success) setAdmin(me);
+      if (me?.role !== "superadmin") {
+        router.replace("/admin/leads");
+      }
     } catch {}
   };
 
@@ -854,7 +858,7 @@ export default function AdminEnquiriesPage() {
 
                         <Link
                           href={`/admin/enquiries/${enquiry._id}`}
-                          className="flex items-center justify-center gap-2 self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600"
+                          className="flex items-center justify-center gap-2 self-end rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-900 hover:text-white"
                         >
                           Open Enquiry <ChevronRight size={15} />
                         </Link>

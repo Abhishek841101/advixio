@@ -8,11 +8,18 @@ import { useRouter } from "next/navigation";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
+type SupplierRef = {
+  _id?: string;
+  name?: string;
+  companyName?: string;
+};
+
 type Admin = {
   id: string;
   name: string;
   email: string;
   role: string;
+  supplier?: SupplierRef | string | null;
   lastLogin?: string | null;
 };
 
@@ -53,6 +60,33 @@ type Product = {
   };
 };
 
+type CrmStats = {
+  total: number;
+  new: number;
+  interest: number;
+  paymentDone: number;
+};
+
+type RecentLead = {
+  _id: string;
+  buyerName: string;
+  buyerPhone: string;
+  status: string;
+  quantity?: string;
+  budget?: number | null;
+  createdAt: string;
+  supplier?: SupplierRef | string | null;
+};
+
+
+
+const emptyCrmStats: CrmStats = {
+  total: 0,
+  new: 0,
+  interest: 0,
+  paymentDone: 0,
+};
+
 const emptyStats: Stats = {
   totalProducts: 0,
   activeProducts: 0,
@@ -74,6 +108,10 @@ export default function AdminDashboard() {
   const [productsLoading, setProductsLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [crmLoading, setCrmLoading] = useState(false);
+  const [leadStats, setLeadStats] = useState<CrmStats>(emptyCrmStats);
+  const [recentLeads, setRecentLeads] = useState<RecentLead[]>([]);
+
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -87,6 +125,12 @@ export default function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isSuperadmin = admin?.role === "superadmin";
+  const dashboardTitle =
+    admin?.role === "supplier"
+      ? "Supplier Dashboard"
+      : admin?.role === "salesperson"
+        ? "Salesperson Dashboard"
+        : "Admin Dashboard";
 
   const getToken = () => {
     if (typeof window === "undefined") return "";
@@ -242,6 +286,48 @@ export default function AdminDashboard() {
   }, [loading, isSuperadmin, fetchStats, fetchProducts]);
 
   // ==========================================
+  // FETCH CRM SUMMARY (SUPPLIER / SALESPERSON)
+  // ==========================================
+
+  const fetchCrm = useCallback(async () => {
+    const token = getToken();
+    if (!token || isSuperadmin) return;
+
+    setCrmLoading(true);
+    setError("");
+
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const leadRes = await fetch(`${API_URL}/leads?page=1&limit=5&status=all&search=`, {
+        headers,
+        cache: "no-store",
+      });
+      const leadJson = await leadRes.json();
+
+      if (!leadRes.ok || !leadJson.success) {
+        throw new Error(leadJson.message || "Unable to load leads.");
+      }
+
+      setLeadStats({ ...emptyCrmStats, ...(leadJson.stats || {}) });
+      setRecentLeads(Array.isArray(leadJson.data) ? leadJson.data : []);
+    } catch (err) {
+      console.error("CRM dashboard error:", err);
+      setError(err instanceof Error ? err.message : "Failed to load CRM dashboard.");
+    } finally {
+      setCrmLoading(false);
+    }
+  }, [isSuperadmin]);
+
+  useEffect(() => {
+    if (!loading && admin && !isSuperadmin) {
+      const timer = setTimeout(() => {
+        void fetchCrm();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, admin, isSuperadmin, fetchCrm]);
+
+  // ==========================================
   // SEARCH
   // ==========================================
 
@@ -315,16 +401,50 @@ export default function AdminDashboard() {
     return `₹${price.toLocaleString("en-IN")}${unit ? ` / ${unit}` : ""}`;
   };
 
+  const supplierName = (value?: SupplierRef | string | null) => {
+    if (typeof value === "string") return "Assigned supplier";
+    return value?.companyName || value?.name || "—";
+  };
+
   const statusClass = (status: string) => {
-    if (status === "active") {
+    if (status === "active" || status === "payment_done") {
       return "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
     }
 
-    if (status === "pending") {
+    if (status === "pending" || status === "new") {
       return "bg-amber-50 text-amber-700 ring-amber-600/20";
     }
 
+    if (status === "interest" || status === "office_visit" || status === "details_shared") {
+      return "bg-indigo-50 text-indigo-700 ring-indigo-600/20";
+    }
+
+    if (status === "not_reachable") {
+      return "bg-rose-50 text-rose-700 ring-rose-600/20";
+    }
+
     return "bg-slate-100 text-slate-600 ring-slate-500/20";
+  };
+
+  const statusLabel = (status: string) => {
+    const labels: Record<string, string> = {
+      new: "New",
+      cnr_1: "CNR 1",
+      cnr_2: "CNR 2",
+      cnr_3: "CNR 3",
+      not_reachable: "Not Reachable",
+      switch_off: "Switch Off",
+      details_shared: "Details Shared",
+      office_visit: "Office Visit",
+      interest: "Interest",
+      payment_done: "Payment Done",
+      contacted: "Contacted",
+      closed: "Closed",
+      active: "Active",
+      inactive: "Inactive",
+      pending: "Pending",
+    };
+    return labels[status] || status;
   };
 
   if (loading) {
@@ -423,13 +543,15 @@ export default function AdminDashboard() {
 
 
 
-          <Link
-  href="/admin/enquiries"
-  className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
->
-  <span className="text-lg">▤</span>
-  All Enquiries
-</Link>
+          {isSuperadmin && (
+            <Link
+              href="/admin/enquiries"
+              className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <span className="text-lg">▤</span>
+              All Enquiries
+            </Link>
+          )}
 
           <Link
   href="/admin/leads"
@@ -462,25 +584,29 @@ export default function AdminDashboard() {
             </Link>
           )}
 
-          <a
-            href="/products"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <span className="text-lg">◇</span>
-            Marketplace
-          </a>
+          {admin?.role !== "salesperson" && (
+            <>
+              <a
+                href="/products"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <span className="text-lg">◇</span>
+                Marketplace
+              </a>
 
-          <a
-            href="/"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <span className="text-lg">↗</span>
-            Visit Website
-          </a>
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <span className="text-lg">↗</span>
+                Visit Website
+              </a>
+            </>
+          )}
         </div>
 
         <div className="mt-auto border-t border-white/10 p-4">
@@ -523,10 +649,12 @@ export default function AdminDashboard() {
 
             <div>
               <p className="text-sm font-bold text-slate-800">
-                Admin Dashboard
+                {dashboardTitle}
               </p>
               <p className="hidden text-xs text-slate-400 sm:block">
-                Manage your marketplace from one place
+                {isSuperadmin
+                  ? "Manage your marketplace from one place"
+                  : "Manage your assigned leads"}
               </p>
             </div>
           </div>
@@ -559,17 +687,19 @@ export default function AdminDashboard() {
               </p>
             </div>
 
-            {isSuperadmin && (
-              <button
-                onClick={() => {
+            <button
+              onClick={() => {
+                if (isSuperadmin) {
                   fetchStats();
                   fetchProducts();
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:text-indigo-600"
-              >
-                ↻ Refresh Data
-              </button>
-            )}
+                } else {
+                  void fetchCrm();
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:text-indigo-600"
+            >
+              ↻ Refresh Data
+            </button>
           </div>
 
           {error && (
@@ -915,30 +1045,80 @@ export default function AdminDashboard() {
           )}
 
           {!isSuperadmin && admin && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
-                CRM Workspace
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {admin.role === "supplier"
-                  ? "View leads and enquiries for your linked supplier."
-                  : "View and update leads and enquiries assigned to you."}
-              </p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <Link
-                  href="/admin/leads"
-                  className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-                >
-                  Open Leads
-                </Link>
-                <Link
-                  href="/admin/enquiries"
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-                >
-                  Open Enquiries
-                </Link>
+            <>
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">CRM Workspace</h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {admin.role === "supplier"
+                        ? `Read-only view for ${supplierName(admin.supplier) || "your supplier"}.`
+                        : `Assigned leads for ${supplierName(admin.supplier) || "your supplier"}.`}
+                    </p>
+                  </div>
+                  <span className="inline-flex rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
+                    {admin.role === "supplier" ? "Supplier CRM (Read-only)" : "Salesperson CRM"}
+                  </span>
+                </div>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Link
+                    href="/admin/leads"
+                    className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    Open Leads
+                  </Link>
+                </div>
+              </section>
+
+              <div className="mt-8 mb-3 flex items-center justify-between">
+                <h2 className="text-base font-bold text-slate-900">My Lead Overview</h2>
+                <span className="text-xs text-slate-400">
+                  {crmLoading ? "Loading..." : "Live CRM statistics"}
+                </span>
               </div>
-            </section>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard title="Total Leads" value={leadStats.total} subtitle={admin.role === "supplier" ? "All supplier leads" : "Assigned to you"} icon="◇" color="indigo" />
+                <StatCard title="New Leads" value={leadStats.new} subtitle="Need first contact" icon="!" color="blue" />
+                <StatCard title="Interest" value={leadStats.interest} subtitle="Showing interest" icon="◷" color="amber" />
+                <StatCard title="Payment Done" value={leadStats.paymentDone} subtitle="Payment completed" icon="✓" color="emerald" />
+              </div>
+
+              <div className="mt-10">
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-slate-100 p-5">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Recent Leads</h3>
+                      <p className="mt-1 text-xs text-slate-500">Latest leads in your scope</p>
+                    </div>
+                    <Link href="/admin/leads" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">Open all →</Link>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {crmLoading ? (
+                      <p className="px-5 py-8 text-sm text-slate-500">Loading leads...</p>
+                    ) : recentLeads.length === 0 ? (
+                      <p className="px-5 py-8 text-sm text-slate-500">No leads found.</p>
+                    ) : (
+                      recentLeads.map((lead) => (
+                        <Link key={lead._id} href={`/admin/leads/${lead._id}`} className="block px-5 py-4 transition hover:bg-slate-50">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-slate-900">{lead.buyerName}</p>
+                              <p className="mt-1 text-xs text-slate-500">
+                                {lead.buyerPhone}{lead.quantity ? ` • ${lead.quantity}` : ""}
+                              </p>
+                            </div>
+                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset ${statusClass(lead.status)}`}>
+                              {statusLabel(lead.status)}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-[11px] text-slate-400">{formatDate(lead.createdAt)}</p>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </section>
+              </div>
+            </>
           )}
 
           {/* FOOTER */}

@@ -31,6 +31,18 @@ type Note = {
   createdAt?: string;
 };
 
+type LeadStatus =
+  | "new"
+  | "cnr_1"
+  | "cnr_2"
+  | "cnr_3"
+  | "not_reachable"
+  | "switch_off"
+  | "details_shared"
+  | "office_visit"
+  | "interest"
+  | "payment_done";
+
 type Lead = {
   _id: string;
   buyerName: string;
@@ -40,7 +52,7 @@ type Lead = {
   budget?: number | null;
   message?: string;
   supplier?: SupplierRef | string | null;
-  status: "new" | "contacted" | "closed";
+  status: LeadStatus | string;
   notes?: Note[];
   assignedTo?: { _id?: string; name?: string; role?: string } | null;
   assignedBy?: { name?: string; role?: string } | null;
@@ -49,11 +61,38 @@ type Lead = {
   lastActivityAt?: string;
 };
 
+const statusOptions: { value: LeadStatus; label: string }[] = [
+  { value: "new", label: "New" },
+  { value: "cnr_1", label: "CNR 1" },
+  { value: "cnr_2", label: "CNR 2" },
+  { value: "cnr_3", label: "CNR 3" },
+  { value: "not_reachable", label: "Not Reachable" },
+  { value: "switch_off", label: "Switch Off" },
+  { value: "details_shared", label: "Details Shared" },
+  { value: "office_visit", label: "Office Visit" },
+  { value: "interest", label: "Interest" },
+  { value: "payment_done", label: "Payment Done" },
+];
+
 const statusStyles: Record<string, string> = {
   new: "bg-blue-50 text-blue-700 ring-blue-200",
+  cnr_1: "bg-amber-50 text-amber-700 ring-amber-200",
+  cnr_2: "bg-amber-50 text-amber-700 ring-amber-200",
+  cnr_3: "bg-amber-50 text-amber-700 ring-amber-200",
+  not_reachable: "bg-rose-50 text-rose-700 ring-rose-200",
+  switch_off: "bg-slate-100 text-slate-700 ring-slate-200",
+  details_shared: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+  office_visit: "bg-violet-50 text-violet-700 ring-violet-200",
+  interest: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+  payment_done: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   contacted: "bg-amber-50 text-amber-700 ring-amber-200",
   closed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
+
+const statusLabel = (status: string) =>
+  statusOptions.find((option) => option.value === status)?.label ||
+  ({ contacted: "Contacted", closed: "Closed" } as Record<string, string>)[status] ||
+  status;
 
 export default function AdminLeadDetailPage() {
   const params = useParams<{ id: string }>();
@@ -140,7 +179,7 @@ export default function AdminLeadDetailPage() {
     return () => clearTimeout(timer);
   }, [id, load]);
 
-  const updateStatus = async (status: "new" | "contacted" | "closed") => {
+  const updateStatus = async (status: LeadStatus) => {
     if (!lead) return;
     setUpdating(true);
     setError("");
@@ -295,7 +334,7 @@ export default function AdminLeadDetailPage() {
                         statusStyles[lead.status] || statusStyles.new
                       }`}
                     >
-                      {lead.status}
+                      {statusLabel(lead.status)}
                     </span>
                   </div>
                 </div>
@@ -398,14 +437,14 @@ export default function AdminLeadDetailPage() {
                     <select
                       value={lead.status}
                       disabled={!canEditStatus || updating}
-                      onChange={(e) =>
-                        void updateStatus(e.target.value as "new" | "contacted" | "closed")
-                      }
+                      onChange={(e) => void updateStatus(e.target.value as LeadStatus)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
                     >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="closed">Closed</option>
+                      {statusOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </select>
                   </label>
 

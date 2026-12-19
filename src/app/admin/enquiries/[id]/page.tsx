@@ -96,6 +96,10 @@ export default function AdminEnquiryDetailPage() {
 
       const meJson = await meRes.json();
       if (meRes.ok && meJson.success) setAdmin(meJson.admin || null);
+      if (meJson?.admin?.role !== "superadmin") {
+        router.replace("/admin/leads");
+        return;
+      }
 
       const enqJson = await enqRes.json();
       if (!enqRes.ok || !enqJson.success) throw new Error(enqJson.message || "Unable to load enquiry.");
