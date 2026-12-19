@@ -5,15 +5,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
+  BadgeIndianRupee,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
+  CircleDot,
   ClipboardList,
+  Filter,
+  Layers,
   MessageCircle,
   Phone,
   Plus,
   RefreshCw,
   Search,
-  UserRound,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
+  UserPlus,
+  X,
 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -510,78 +519,95 @@ export default function AdminLeadsPage() {
   };
 
   const statCards = [
-    { title: "Total Leads", value: stats.total, icon: ClipboardList, color: "indigo" },
-    { title: "New Leads", value: stats.new, icon: UserRound, color: "blue" },
-    { title: "Interest", value: stats.interest, icon: ClipboardList, color: "amber" },
-    { title: "Payment Done", value: stats.paymentDone, icon: ClipboardList, color: "emerald" },
+    { title: "Total Leads", value: stats.total, icon: Layers, color: "indigo", note: "All leads in your scope" },
+    { title: "New Leads", value: stats.new, icon: UserPlus, color: "blue", note: "Need first follow-up" },
+    { title: "Interest", value: stats.interest, icon: TrendingUp, color: "amber", note: "Showing buying intent" },
+    { title: "Payment Done", value: stats.paymentDone, icon: BadgeIndianRupee, color: "emerald", note: "Successfully closed" },
   ];
 
   const colorClasses = {
-    indigo: { bg: "bg-indigo-50", text: "text-indigo-600", line: "bg-indigo-500" },
-    blue: { bg: "bg-blue-50", text: "text-blue-600", line: "bg-blue-500" },
-    amber: { bg: "bg-amber-50", text: "text-amber-600", line: "bg-amber-500" },
-    emerald: { bg: "bg-emerald-50", text: "text-emerald-600", line: "bg-emerald-500" },
+    indigo: { bg: "bg-indigo-50", text: "text-indigo-600", line: "bg-indigo-500", ring: "ring-indigo-100", soft: "from-indigo-500/10 to-transparent" },
+    blue: { bg: "bg-blue-50", text: "text-blue-600", line: "bg-blue-500", ring: "ring-blue-100", soft: "from-blue-500/10 to-transparent" },
+    amber: { bg: "bg-amber-50", text: "text-amber-600", line: "bg-amber-500", ring: "ring-amber-100", soft: "from-amber-500/10 to-transparent" },
+    emerald: { bg: "bg-emerald-50", text: "text-emerald-600", line: "bg-emerald-500", ring: "ring-emerald-100", soft: "from-emerald-500/10 to-transparent" },
   };
 
   return (
-    <main className="min-h-screen bg-[#F4F6FB] text-slate-800">
+    <main className="min-h-screen bg-[#F6F8FC] text-slate-800">
       <div className="mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-6 sm:py-8 lg:px-9">
-        <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-xs text-slate-400">
-              <Link href="/admin/dashboard" className="hover:text-indigo-600">Dashboard</Link>
-              <span>/</span>
-              <span className="font-bold text-indigo-600">Leads</span>
+        <header className="relative mb-7 overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-700 p-6 text-white shadow-[0_20px_60px_-20px_rgba(79,70,229,0.55)] sm:p-8">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-indigo-300/20 blur-3xl" />
+          <div className="relative flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-indigo-100/80">
+                <Link href="/admin/dashboard" className="font-medium transition hover:text-white">Dashboard</Link>
+                <span className="text-indigo-200/60">/</span>
+                <span className="font-semibold text-white">Leads</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-100 backdrop-blur">
+                  CRM Pipeline
+                </span>
+                <span className="inline-flex items-center rounded-full bg-emerald-400/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-inset ring-emerald-300/20">
+                  {pagination.total.toLocaleString("en-IN")} total leads
+                </span>
+              </div>
+              <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                External Leads
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-indigo-100/85 sm:text-[15px]">
+                Capture, assign, and follow up on leads from one premium workspace.
+              </p>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              External Leads
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Leads captured outside website enquiries.
-            </p>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            {canAssign && (
-              <Link
-                href="/admin/enquiries"
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600"
-              >
-                Enquiries
-              </Link>
-            )}
-            {canAssign && (
-              <Link
-                href="/admin/team"
-                className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100"
-              >
-                Team
-              </Link>
-            )}
-            {canAssign && (
+            <div className="flex flex-wrap gap-2">
+              {canAssign && (
+                <Link
+                  href="/admin/enquiries"
+                  className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                >
+                  Enquiries
+                </Link>
+              )}
+              {canAssign && (
+                <Link
+                  href="/admin/team"
+                  className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                >
+                  Team
+                </Link>
+              )}
+              {canAssign && (
+                <button
+                  onClick={() => setShowCreate((value) => !value)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold !text-slate-900 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-indigo-50"
+                >
+                  <Plus size={16} /> {showCreate ? "Close Form" : "Add Lead"}
+                </button>
+              )}
               <button
-                onClick={() => setShowCreate((value) => !value)}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700"
+                onClick={() => void fetchLeads()}
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10 disabled:opacity-60"
               >
-                <Plus size={16} /> {showCreate ? "Close Form" : "Add Lead"}
+                <RefreshCw size={16} className={loading ? "animate-spin" : ""} /> Refresh
               </button>
-            )}
-            <button
-              onClick={() => void fetchLeads()}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600 disabled:opacity-60"
-            >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} /> Refresh
-            </button>
+            </div>
           </div>
         </header>
 
         {canAssign && showCreate && (
-          <section className="mb-7 rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-extrabold text-slate-900">Add External Lead</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Select a supplier, then a sales person from that supplier. Only Superadmin can create and assign leads.
-            </p>
+          <section className="mb-7 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_40px_-20px_rgba(15,23,42,0.2)] sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">New Lead</p>
+                <h2 className="mt-1 text-lg font-extrabold tracking-tight text-slate-900">Add External Lead</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Select a supplier, then assign to a sales person from that supplier.
+                </p>
+              </div>
+            </div>
 
             <form onSubmit={createLead} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Buyer Name" required>
@@ -685,21 +711,22 @@ export default function AdminLeadsPage() {
         )}
 
         {canAssign && (
-          <section className="mb-7 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-6">
+          <section className="mb-7 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_40px_-20px_rgba(15,23,42,0.2)] sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Bulk Upload Leads</h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Bulk Import</p>
+                <h2 className="mt-1 text-lg font-extrabold tracking-tight text-slate-900">Bulk Upload Leads</h2>
+                <p className="mt-1 text-sm text-slate-500">
                   Choose a supplier first. Leads are split equally among that supplier&apos;s active sales people and duplicate mobile numbers are skipped.
                 </p>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-2 text-[11px] font-medium text-slate-400">
                   Columns: Buyer Name, Mobile Number, Quantity, Budget, Requirement / Notes
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void downloadTemplate()}
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-100"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
               >
                 Download Template
               </button>
@@ -790,90 +817,137 @@ export default function AdminLeadsPage() {
           </section>
         )}
 
-        <section className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <section className="mb-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           {statCards.map((card) => {
             const color = colorClasses[card.color as keyof typeof colorClasses];
             const Icon = card.icon;
             return (
               <div
                 key={card.title}
-                className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm"
+                className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_35px_-22px_rgba(15,23,42,0.35)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.3)] sm:p-5"
               >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-500">{card.title}</p>
-                    <p className={`mt-3 text-3xl font-extrabold ${colorClasses[card.color as keyof typeof colorClasses].text}`}>
+                <div className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-br ${color.soft}`} />
+                <div className="relative flex items-start justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 sm:text-[11px] sm:tracking-[0.16em]">{card.title}</p>
+                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:mt-3 sm:text-4xl">
                       {card.value.toLocaleString("en-IN")}
                     </p>
+                    <p className="mt-2 text-[11px] font-medium leading-4 text-slate-500 sm:text-xs">{card.note}</p>
                   </div>
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${color.bg} ${color.text}`}>
-                    <Icon size={22} />
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${color.soft} ${color.text} ring-1 ring-inset ${color.ring} shadow-sm sm:h-12 sm:w-12`}>
+                    <Icon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" strokeWidth={2.2} />
                   </div>
                 </div>
-                <div className={`absolute bottom-0 left-0 h-1 w-full ${color.line}`} />
+                <div className="relative mt-3 flex items-center gap-2 sm:mt-4">
+                  <span className={`h-1.5 w-8 rounded-full ${color.line} sm:w-10`} />
+                  <Sparkles size={11} className="text-slate-400" />
+                  <span className="text-[11px] font-semibold text-slate-400">Live</span>
+                </div>
               </div>
             );
           })}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div>
-              <h2 className="text-lg font-extrabold text-slate-900">Lead Pipeline</h2>
-              <p className="mt-1 text-xs text-slate-400">Assign, update and track every external lead</p>
+        <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_16px_50px_-24px_rgba(15,23,42,0.28)]">
+          <div className="flex flex-col gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-indigo-50/50 px-5 py-5 sm:px-7">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200">
+                  <SlidersHorizontal size={20} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Pipeline</p>
+                  <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900">Lead Pipeline</h2>
+                  <p className="mt-1 text-sm text-slate-500">Assign, update and track every external lead in one place.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  {pagination.total.toLocaleString("en-IN")} records
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
+                  <Sparkles size={13} />
+                  Premium CRM
+                </span>
+              </div>
             </div>
-            <span className="w-fit rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
-              {pagination.total.toLocaleString("en-IN")} Records
-            </span>
           </div>
 
-          <div className="border-b border-slate-100 bg-slate-50/70 p-4 sm:px-6 sm:py-5">
-            <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
-              <div className="relative min-w-0 flex-1">
-                <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search name, phone, quantity or notes..."
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
-                />
+          <div className="border-b border-slate-100 bg-slate-50/40 p-4 sm:px-7 sm:py-6">
+            <div className="flex flex-col gap-5">
+              <form onSubmit={handleSearch} className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                <div className="relative min-w-0 flex-1">
+                  <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Search by name, phone, quantity or notes..."
+                    className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 lg:flex-none"
+                  >
+                    <Search size={16} />
+                    Search
+                  </button>
+                  {(search || status !== "all") && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white px-5 py-3.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50"
+                    >
+                      <X size={15} />
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                      <Filter size={15} />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Filter by status</p>
+                      <p className="text-xs text-slate-500">Quickly narrow down your pipeline</p>
+                    </div>
+                  </div>
+                  <p className="inline-flex w-fit items-center gap-2 rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">
+                    <CircleDot size={12} className={status === "all" ? "text-slate-400" : "text-indigo-600"} />
+                    {status === "all" ? "Showing all statuses" : `Filtered: ${statusOptions.find((o) => o.value === status)?.label || status}`}
+                  </p>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {([{ value: "all", label: "All Leads" } as const, ...statusOptions]).map((option) => {
+                    const active = status === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => {
+                          setStatus(option.value);
+                          setPage(1);
+                        }}
+                        className={`group inline-flex shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-bold transition-all duration-200 ${
+                          active
+                            ? "border-indigo-600 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200"
+                            : "border-slate-200 bg-slate-50/80 text-slate-600 hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-white hover:text-indigo-700 hover:shadow-sm"
+                        }`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-white" : "bg-slate-300 group-hover:bg-indigo-500"}`} />
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <button
-                type="submit"
-                className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-600"
-              >
-                Search
-              </button>
-            </form>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {([{ value: "all", label: "All Leads" } as const, ...statusOptions]).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => {
-                    setStatus(option.value);
-                    setPage(1);
-                  }}
-                  className={`rounded-lg px-4 py-2.5 text-xs font-bold transition ${
-                    status === option.value
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "border border-slate-200 bg-white text-slate-500 hover:border-indigo-200 hover:text-indigo-600"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-
-              {(search || status !== "all") && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="rounded-lg px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
-                >
-                  Clear Filters
-                </button>
-              )}
             </div>
           </div>
 
@@ -885,26 +959,41 @@ export default function AdminLeadsPage() {
           )}
 
           {loading ? (
-            <div className="space-y-4 p-5 sm:p-6">
+            <div className="space-y-4 p-5 sm:p-7">
               {[1, 2, 3].map((item) => (
-                <div key={item} className="h-40 animate-pulse rounded-2xl border border-slate-100 bg-slate-50" />
+                <div key={item} className="h-44 animate-pulse rounded-3xl border border-slate-100 bg-gradient-to-r from-slate-50 via-white to-slate-50" />
               ))}
             </div>
           ) : leads.length === 0 ? (
-            <div className="px-4 py-16 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <div className="px-4 py-16 text-center sm:py-20">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 ring-1 ring-indigo-100">
                 <ClipboardList size={28} />
               </div>
-              <h3 className="mt-4 text-lg font-extrabold text-slate-800">No leads found</h3>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-slate-400">
-                Add a lead manually or clear your current filters.
+              <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Pipeline Clear</p>
+              <h3 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900">No leads found</h3>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+                Add a lead manually or adjust your filters to see more results.
               </p>
-              <button
-                onClick={() => setShowCreate(true)}
-                className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700"
-              >
-                Add Lead
-              </button>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                {canAssign && (
+                  <button
+                    onClick={() => setShowCreate(true)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-indigo-200 hover:bg-indigo-700"
+                  >
+                    <Plus size={16} />
+                    Add Lead
+                  </button>
+                )}
+                {(search || status !== "all") && (
+                  <button
+                    onClick={clearFilters}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <X size={15} />
+                    Clear Filters
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -912,42 +1001,46 @@ export default function AdminLeadsPage() {
                 const currentStatus = statusConfig[lead.status] || statusConfig.new;
                 return (
                   <article key={lead._id} className="p-4 sm:p-6">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-lg font-extrabold text-indigo-700">
+                    <div className="group rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_30px_-20px_rgba(15,23,42,0.18)] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.28)] sm:p-5">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="flex min-w-0 items-start gap-4">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-base font-extrabold text-white shadow-sm shadow-indigo-200">
                             {lead.buyerName?.charAt(0)?.toUpperCase() || "L"}
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-extrabold text-slate-900 sm:text-lg">
+                              <h3 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
                                 {lead.buyerName}
                               </h3>
-                              {lead.budget !== null && lead.budget !== undefined && (
-                                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-700">
-                                  {formatBudget(lead.budget)}
-                                </span>
-                              )}
-                              {lead.supplier && (
-                                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-700">
-                                  {supplierNameOf(lead.supplier)}
-                                </span>
-                              )}
                               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${currentStatus.style}`}>
                                 <span className={`h-1.5 w-1.5 rounded-full ${currentStatus.dot}`} />
                                 {currentStatus.label}
                               </span>
+                              {lead.supplier && (
+                                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-700 ring-1 ring-violet-100">
+                                  {supplierNameOf(lead.supplier)}
+                                </span>
+                              )}
+                              {lead.budget !== null && lead.budget !== undefined && (
+                                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-700 ring-1 ring-amber-100">
+                                  {formatBudget(lead.budget)}
+                                </span>
+                              )}
                             </div>
-                            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-                              <CalendarDays size={13} /> {formatDate(lead.createdAt)}
-                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                              <span className="inline-flex items-center gap-1.5">
+                                <CalendarDays size={13} className="text-slate-400" /> {formatDate(lead.createdAt)}
+                              </span>
+                              <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:inline-block" />
+                              <span className="font-medium text-slate-600">{lead.buyerPhone}</span>
+                            </div>
                           </div>
                         </div>
 
                         <div className="flex flex-wrap gap-2 sm:justify-end">
                           <a
                             href={`tel:${lead.buyerPhone.replace(/[^\d+]/g, "")}`}
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-xs font-extrabold text-white hover:bg-green-700 sm:flex-none sm:text-sm"
+                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-600 hover:text-white sm:flex-none sm:text-sm"
                           >
                             <Phone size={16} /> Call
                           </a>
@@ -955,43 +1048,49 @@ export default function AdminLeadsPage() {
                             href={whatsappHref(lead.buyerName, lead.buyerPhone)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white hover:bg-emerald-700 sm:flex-none sm:text-sm"
+                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-emerald-200 transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
                           >
                             <MessageCircle size={16} /> WhatsApp
                           </a>
                         </div>
                       </div>
 
-                      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
-                          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-400">Buyer</p>
+                      <div className="mt-5 grid gap-3 md:grid-cols-2">
+                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+                            <UserPlus size={13} className="text-indigo-500" />
+                            Buyer Details
+                          </p>
                           <p className="text-sm font-bold text-slate-800">{lead.buyerName}</p>
                           <p className="mt-1 break-all text-sm text-slate-500">{lead.buyerPhone}</p>
+                          {lead.quantity && (
+                            <p className="mt-3 inline-flex rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Quantity: {lead.quantity}</p>
+                          )}
                         </div>
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
-                          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-400">Requirement</p>
+                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+                            <ClipboardList size={13} className="text-indigo-500" />
+                            Requirement
+                          </p>
                           <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
                             {lead.message || "No notes provided."}
                           </p>
-                          {lead.quantity && (
-                            <p className="mt-2 text-xs font-bold text-indigo-600">Quantity: {lead.quantity}</p>
-                          )}
                           {lead.budget !== null && lead.budget !== undefined && (
-                            <p className="mt-1 text-xs font-bold text-amber-600">
+                            <p className="mt-3 inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
                               Budget: {formatBudget(lead.budget)}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
-                          Status
+                      <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                          <span className="inline-flex items-center gap-2"><CircleDot size={13} className="text-indigo-500" />Status</span>
                           <select
                             value={lead.status}
                             disabled={!canEditStatus || updatingId === lead._id}
                             onChange={(e) => void updateStatus(lead._id, e.target.value as LeadStatus)}
-                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-400 disabled:opacity-60"
+                            className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
                           >
                             {statusOptions.map((option) => (
                               <option key={option.value} value={option.value}>
@@ -1002,13 +1101,13 @@ export default function AdminLeadsPage() {
                         </label>
 
                         {canAssign ? (
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
-                            Assigned To
+                          <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                            <span className="inline-flex items-center gap-2"><UserPlus size={13} className="text-indigo-500" />Assigned To</span>
                             <select
                               value={lead.assignedTo?._id || ""}
                               disabled={assigningId === lead._id}
                               onChange={(e) => void assignLead(lead._id, e.target.value)}
-                              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-400 disabled:opacity-60"
+                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
                             >
                               <option value="">Unassigned</option>
                               {assignableTeam(lead.supplier).map((member) => (
@@ -1019,9 +1118,9 @@ export default function AdminLeadsPage() {
                             </select>
                           </label>
                         ) : (
-                          <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assigned To</p>
-                            <p className="mt-1 text-sm font-bold text-slate-700">
+                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400"><UserPlus size={13} className="text-indigo-500" />Assigned To</p>
+                            <p className="mt-1.5 text-sm font-semibold text-slate-700">
                               {lead.assignedTo?.name || "Unassigned"}
                             </p>
                           </div>
@@ -1029,7 +1128,7 @@ export default function AdminLeadsPage() {
 
                         <Link
                           href={`/admin/leads/${lead._id}`}
-                          className="flex items-center justify-center gap-2 self-end rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-900 hover:text-white"
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold !text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:!text-white"
                         >
                           Open Lead <ChevronRight size={15} />
                         </Link>
@@ -1042,23 +1141,25 @@ export default function AdminLeadsPage() {
           )}
 
           {!loading && pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-5 sm:px-6">
+            <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-5 sm:px-7">
               <button
                 disabled={!pagination.hasPrevPage}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
+                <ChevronLeft size={15} />
                 Previous
               </button>
-              <span className="text-xs font-bold text-slate-500">
+              <span className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <button
                 disabled={!pagination.hasNextPage}
                 onClick={() => setPage((value) => value + 1)}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
+                <ChevronRight size={15} />
               </button>
             </div>
           )}
