@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -49,6 +50,8 @@ type Lead = {
   buyerPhone: string;
   source?: string;
   quantity?: string;
+  city?: string;
+  productName?: string;
   budget?: number | null;
   message?: string;
   supplier?: SupplierRef | string | null;
@@ -99,7 +102,7 @@ export default function AdminLeadDetailPage() {
   const id = String(params?.id || "");
   const router = useRouter();
 
-  const [admin, setAdmin] = useState<{ role?: string } | null>(null);
+  const [admin, setAdmin] = useState<{ role?: string; supplier?: SupplierRef | null } | null>(null);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
@@ -252,6 +255,9 @@ export default function AdminLeadDetailPage() {
       ? "Selected supplier"
       : value?.companyName || value?.name || "No supplier";
 
+  const supplierLabel = (value?: SupplierRef | string | null) =>
+    typeof value === "string" ? "" : value?.companyName || value?.name || "";
+
   const assignableTeam = team.filter(
     (member) =>
       member.isActive &&
@@ -268,6 +274,14 @@ export default function AdminLeadDetailPage() {
       : `₹${Number(value).toLocaleString("en-IN")}`;
   const digits = lead?.buyerPhone.replace(/\D/g, "") || "";
   const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
+  const whatsappMessage = lead
+    ? buildBuyerWhatsAppMessage({
+        buyerName: lead.buyerName,
+        supplierName: supplierLabel(lead.supplier) || supplierLabel(admin?.supplier),
+        productName: lead.productName,
+        city: lead.city,
+      })
+    : "";
 
   return (
     <main className="min-h-screen bg-[#F4F6FB] text-slate-800">
@@ -341,6 +355,8 @@ export default function AdminLeadDetailPage() {
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <Info label="Supplier" value={supplierNameOf(lead.supplier)} />
+                  <Info label="City" value={lead.city || "Not specified"} />
+                  <Info label="Product / Service" value={lead.productName || "Not specified"} />
                   <Info label="Quantity" value={lead.quantity || "Not specified"} />
                   <Info label="Budget" value={formatBudget(lead.budget)} />
                   <Info label="Created" value={fmt(lead.createdAt)} />
@@ -482,9 +498,7 @@ export default function AdminLeadDetailPage() {
                     Call Buyer
                   </a>
                   <a
-                    href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-                      `Hello ${lead.buyerName}, regarding your enquiry on Advixio360.`
-                    )}`}
+                    href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700"

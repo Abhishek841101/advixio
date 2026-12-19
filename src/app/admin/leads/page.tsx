@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
   BadgeIndianRupee,
@@ -77,6 +78,8 @@ type Lead = {
   buyerPhone: string;
   source?: string;
   quantity?: string;
+  city?: string;
+  productName?: string;
   budget?: number | null;
   message?: string;
   supplier?: SupplierRef | string | null;
@@ -143,6 +146,8 @@ const emptyForm = {
   buyerName: "",
   buyerPhone: "",
   quantity: "",
+  city: "",
+  productName: "",
   budget: "",
   message: "",
   supplier: "",
@@ -163,7 +168,7 @@ export default function AdminLeadsPage() {
 
   const [stats, setStats] = useState<Stats>(initialStats);
   const [pagination, setPagination] = useState<Pagination>(initialPagination);
-  const [admin, setAdmin] = useState<{ role?: string } | null>(null);
+  const [admin, setAdmin] = useState<{ role?: string; supplier?: SupplierRef | null } | null>(null);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [updatingId, setUpdatingId] = useState("");
@@ -200,6 +205,14 @@ export default function AdminLeadsPage() {
       return match?.companyName || match?.name || "Selected supplier";
     }
     return value?.companyName || value?.name || "No supplier";
+  };
+
+  const supplierLabel = (value?: SupplierRef | string | null) => {
+    if (typeof value === "string") {
+      const match = suppliers.find((supplier) => supplier._id === value);
+      return match?.companyName || match?.name || "";
+    }
+    return value?.companyName || value?.name || "";
   };
 
   const assignableTeam = (value?: SupplierRef | string | null) => {
@@ -349,6 +362,8 @@ export default function AdminLeadsPage() {
         buyerName: form.buyerName.trim(),
         buyerPhone: form.buyerPhone.trim(),
         quantity: form.quantity.trim(),
+        city: form.city.trim(),
+        productName: form.productName.trim(),
         budget: budgetRaw ? Number(budgetRaw) : null,
         message: form.message.trim(),
         supplier: canAssign ? form.supplier || null : undefined,
@@ -510,12 +525,16 @@ export default function AdminLeadsPage() {
     });
   };
 
-  const whatsappHref = (name: string, phone: string) => {
-    const digits = phone.replace(/\D/g, "");
+  const whatsappHref = (lead: Lead) => {
+    const digits = lead.buyerPhone.replace(/\D/g, "");
     const number = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me/${number}?text=${encodeURIComponent(
-      `Hello ${name}, regarding your enquiry on Advixio360.`
-    )}`;
+    const message = buildBuyerWhatsAppMessage({
+      buyerName: lead.buyerName,
+      supplierName: supplierLabel(lead.supplier) || supplierLabel(admin?.supplier),
+      productName: lead.productName,
+      city: lead.city,
+    });
+    return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
   };
 
   const statCards = [
@@ -628,6 +647,24 @@ export default function AdminLeadsPage() {
                 />
               </Field>
 
+              <Field label="City">
+                <input
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder="e.g. Nagpur"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                />
+              </Field>
+
+              <Field label="Product Name">
+                <input
+                  value={form.productName}
+                  onChange={(e) => setForm({ ...form, productName: e.target.value })}
+                  placeholder="e.g. Industrial Machinery"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                />
+              </Field>
+
               <Field label="Quantity">
                 <input
                   value={form.quantity}
@@ -720,7 +757,7 @@ export default function AdminLeadsPage() {
                   Choose a supplier first. Leads are split equally among that supplier&apos;s active sales people and duplicate mobile numbers are skipped.
                 </p>
                 <p className="mt-2 text-[11px] font-medium text-slate-400">
-                  Columns: Buyer Name, Mobile Number, Quantity, Budget, Requirement / Notes
+                  Columns: Buyer Name, Mobile Number, City, Product Name, Quantity, Budget, Requirement / Notes (City and Product Name are optional)
                 </p>
               </div>
               <button
@@ -883,7 +920,7 @@ export default function AdminLeadsPage() {
                   <input
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Search by name, phone, quantity or notes..."
+                    placeholder="Search by name, phone, city, product or notes..."
                     className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
                   />
                 </div>
@@ -1045,7 +1082,7 @@ export default function AdminLeadsPage() {
                             <Phone size={16} /> Call
                           </a>
                           <a
-                            href={whatsappHref(lead.buyerName, lead.buyerPhone)}
+                            href={whatsappHref(lead)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-emerald-200 transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
@@ -1063,6 +1100,16 @@ export default function AdminLeadsPage() {
                           </p>
                           <p className="text-sm font-bold text-slate-800">{lead.buyerName}</p>
                           <p className="mt-1 break-all text-sm text-slate-500">{lead.buyerPhone}</p>
+                          {(lead.city || lead.productName) && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {lead.city && (
+                                <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700">City: {lead.city}</span>
+                              )}
+                              {lead.productName && (
+                                <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">Product: {lead.productName}</span>
+                              )}
+                            </div>
+                          )}
                           {lead.quantity && (
                             <p className="mt-3 inline-flex rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Quantity: {lead.quantity}</p>
                           )}

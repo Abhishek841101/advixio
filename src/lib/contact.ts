@@ -199,6 +199,55 @@ export function buildWhatsAppUrl({
 }
 
 /**
+ * Reads the logged-in supplier's company name from local storage.
+ */
+export function getStoredSupplierName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = window.localStorage.getItem("advixio_user");
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { companyName?: string; name?: string };
+    return parsed.companyName || parsed.name || "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Builds the standard message used when staff contact a buyer from the CRM.
+ */
+export function buildBuyerWhatsAppMessage({
+  buyerName,
+  supplierName,
+  productName,
+  city,
+}: {
+  buyerName: string;
+  supplierName?: string;
+  productName?: string;
+  city?: string;
+}): string {
+  const name = String(buyerName || "there").trim() || "there";
+  const company = String(supplierName || "").trim();
+  const product = String(productName || "").trim();
+  const location = String(city || "").trim();
+
+  const identity = company
+    ? `I'm from ${company}, which is listed on Advixio360.`
+    : "I'm reaching out from Advixio360.";
+
+  const context = [product && `for ${product}`, location && `in ${location}`]
+    .filter(Boolean)
+    .join(" ");
+
+  const subject = context
+    ? `Regarding your requirement ${context}.`
+    : "Regarding your enquiry on Advixio360.";
+
+  return `Hello ${name}, ${identity} ${subject}`;
+}
+
+/**
  * Builds a `tel:` link for the given number.
  */
 export function buildTelUrl(number: string): string {

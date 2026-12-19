@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { buildBuyerWhatsAppMessage, getStoredSupplierName } from "@/lib/contact";
 import {
   Building2,
   CalendarDays,
@@ -120,6 +121,7 @@ export default function DashboardEnquiriesPage() {
 
   const [stats, setStats] = useState<Stats>(initialStats);
   const [updatingId, setUpdatingId] = useState<string>("");
+  const [supplierName, setSupplierName] = useState("");
 
   const loadEnquiries = useCallback(async () => {
     const token =
@@ -175,6 +177,7 @@ export default function DashboardEnquiriesPage() {
 
   useEffect(() => {
     const t = setTimeout(() => {
+      setSupplierName(getStoredSupplierName());
       void loadEnquiries();
     }, 0);
     return () => clearTimeout(t);
@@ -559,9 +562,15 @@ export default function DashboardEnquiriesPage() {
                 const phone = cleanPhone(enquiry.buyerPhone || "");
                 const waPhone = whatsappPhone(enquiry.buyerPhone || "");
 
-                const whatsappMessage = `Hello ${enquiry.buyerName || "there"}, thank you for your enquiry${
-                  enquiry.product?.name ? ` regarding ${enquiry.product.name}` : ""
-                } on Advixio360.`;
+                const whatsappMessage = buildBuyerWhatsAppMessage({
+                  buyerName: enquiry.buyerName || "there",
+                  supplierName:
+                    enquiry.product?.supplier?.companyName ||
+                    enquiry.product?.supplier?.name ||
+                    supplierName,
+                  productName: enquiry.product?.name || "",
+                  city: enquiry.product?.city || "",
+                });
 
                 const location =
                   enquiry.product?.city || enquiry.product?.state

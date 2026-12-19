@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import {
   Phone,
   MessageCircle,
@@ -618,7 +619,12 @@ export default function AdminEnquiriesPage() {
                 const phone = cleanPhone(enquiry.buyerPhone || "");
                 const waPhone = whatsappPhone(enquiry.buyerPhone || "");
                 const hasPhone = Boolean(phone.replace(/\D/g, ""));
-                const whatsappMessage = `Hello ${enquiry.buyerName}, regarding your enquiry on Advixio360.`;
+                const whatsappMessage = buildBuyerWhatsAppMessage({
+                  buyerName: enquiry.buyerName,
+                  supplierName:
+                    enquiry.supplier?.companyName || enquiry.supplier?.name || "",
+                  productName: enquiry.product?.name || "",
+                });
                 const assignedId = enquiry.assignedTo?._id || "";
 
                 return (

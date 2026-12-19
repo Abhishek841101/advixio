@@ -88,6 +88,12 @@ function includesQuery(value: unknown, query: string): boolean {
   return normalize(value).includes(query);
 }
 
+function supplierMatchesQuery(supplier: SupplierLike, query: string): boolean {
+  return [supplier.companyName, supplier.name, supplier.city, supplier.state].some((value) =>
+    includesQuery(value, query)
+  );
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -339,7 +345,8 @@ function SearchBarInner() {
       const controller = new AbortController();
       suggestAbortRef.current = controller;
       const cacheKey = `${activeTab}|${q}`;
-      const cached = suggestionCache.get(cacheKey);
+      const canUseCache = activeTab !== "suppliers" || dataCache.suppliers !== null;
+      const cached = canUseCache ? suggestionCache.get(cacheKey) : undefined;
       if (cached) {
         setSuggestions(cached);
         setSuggestOpen(true);
@@ -354,7 +361,11 @@ function SearchBarInner() {
         const qRaw = keyword.trim();
         const [prodSource, supSource] = await Promise.all([
           activeTab === "suppliers" ? Promise.resolve([]) : fetchSuggestionData("products", qRaw),
-          activeTab === "services" ? Promise.resolve([]) : fetchSuggestionData("suppliers", qRaw),
+          activeTab === "suppliers"
+            ? Promise.resolve(dataCache.suppliers || [])
+            : activeTab === "services"
+              ? Promise.resolve([])
+              : fetchSuggestionData("suppliers", qRaw),
         ]);
 
         const productMatches = (prodSource as ProductLike[])
@@ -376,14 +387,14 @@ function SearchBarInner() {
             href: buildSearchUrl("products", { category: c.slug }),
           }));
 
-        const supplierMatches = (supSource as SupplierLike[])
-          .slice(0, MAX_PER_GROUP)
-          .map((s) => ({
-            id: `s-${s._id || s.slug || s.name}`,
-            label: String(s.companyName || s.name || "Supplier"),
-            sublabel: [s?.city, s?.state].filter(Boolean).join(", ") || "Supplier",
-            href: s.slug || s._id ? `/suppliers/${s.slug || s._id}` : buildSearchUrl("suppliers", { search: s.companyName || s.name || q }),
-          }));
+        const matchingSuppliers = (supSource as SupplierLike[]).filter((s) => supplierMatchesQuery(s, q));
+        const supplierSource = activeTab === "suppliers" ? matchingSuppliers : matchingSuppliers.slice(0, MAX_PER_GROUP);
+        const supplierMatches = supplierSource.map((s) => ({
+          id: `s-${s._id || s.slug || s.name}`,
+          label: String(s.companyName || s.name || "Supplier"),
+          sublabel: [s?.city, s?.state].filter(Boolean).join(", ") || "Supplier",
+          href: s.slug || s._id ? `/suppliers/${s.slug || s._id}` : buildSearchUrl("suppliers", { search: s.companyName || s.name || q }),
+        }));
 
         if (controller.signal.aborted) return;
         const next: SuggestionGroups = {
@@ -391,7 +402,7 @@ function SearchBarInner() {
           categories: activeTab === "suppliers" ? [] : categoryMatches,
           suppliers: activeTab === "services" ? [] : supplierMatches,
         };
-        suggestionCache.set(cacheKey, next);
+        if (canUseCache) suggestionCache.set(cacheKey, next);
         while (suggestionCache.size > SUGGESTION_CACHE_MAX) {
           const first = suggestionCache.keys().next().value;
           if (!first) break;

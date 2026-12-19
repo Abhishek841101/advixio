@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -187,6 +188,14 @@ export default function AdminEnquiryDetailPage() {
   const canAssign = admin?.role === "superadmin";
   const canEditStatus = admin?.role === "superadmin" || admin?.role === "salesperson";
   const fmt = (d?: string) => (d ? new Date(d).toLocaleString("en-IN") : "—");
+  const whatsappMessage = enquiry
+    ? buildBuyerWhatsAppMessage({
+        buyerName: enquiry.buyerName,
+        supplierName: enquiry.supplier?.companyName || enquiry.supplier?.name || "",
+        productName: enquiry.product?.name || "",
+        city: enquiry.product?.city || "",
+      })
+    : "";
 
   return (
     <main className="min-h-screen bg-[#F4F6FB] text-slate-800">
@@ -313,7 +322,7 @@ export default function AdminEnquiryDetailPage() {
                 <h3 className="text-base font-extrabold text-slate-900">Quick Actions</h3>
                 <div className="mt-4 flex flex-col gap-2">
                   {enquiry.buyerPhone && <a href={`tel:${enquiry.buyerPhone.replace(/[^\d+]/g, "")}`} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:border-indigo-200 hover:text-indigo-600">Call Buyer</a>}
-                  {enquiry.buyerPhone && <a href={`https://wa.me/${enquiry.buyerPhone.replace(/\D/g, "").length === 10 ? "91" + enquiry.buyerPhone.replace(/\D/g, "") : enquiry.buyerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${enquiry.buyerName}, regarding your enquiry${enquiry.product?.name ? ` for ${enquiry.product.name}` : ""} on Advixio360.`)}`} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">WhatsApp Buyer</a>}
+                  {enquiry.buyerPhone && <a href={`https://wa.me/${enquiry.buyerPhone.replace(/\D/g, "").length === 10 ? "91" + enquiry.buyerPhone.replace(/\D/g, "") : enquiry.buyerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(whatsappMessage)}`} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">WhatsApp Buyer</a>}
                   {enquiry.supplier?.phone && <a href={`tel:${enquiry.supplier.phone.replace(/[^\d+]/g, "")}`} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:border-indigo-200 hover:text-indigo-600">Call Supplier</a>}
                 </div>
               </div>
