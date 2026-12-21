@@ -233,15 +233,20 @@ export default function AdminLeadsPage() {
 
   const loadMe = async () => {
     const token = getToken();
-    if (!token) return;
+    if (!token) return null;
     try {
       const res = await fetch(`${API_URL}/admin/me`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
       const json = await res.json();
-      if (res.ok && json.success) setAdmin(json.admin || null);
+      if (res.ok && json.success) {
+        const currentAdmin = json.admin || null;
+        setAdmin(currentAdmin);
+        return currentAdmin;
+      }
     } catch {}
+    return null;
   };
 
   const loadTeam = async () => {
@@ -324,13 +329,27 @@ export default function AdminLeadsPage() {
   }, [page, search, status, router, refreshKey]);
 
   useEffect(() => {
+    let cancelled = false;
+
     const timer = setTimeout(() => {
-      void loadMe();
-      void loadTeam();
-      void loadSuppliers();
-      void fetchLeads();
+      void (async () => {
+        const currentAdmin = await loadMe();
+        if (cancelled) return;
+
+        // Team/supplier lists are superadmin-only. Avoid 403s for supplier
+        // and salesperson roles, who only need their scoped leads.
+        if (currentAdmin?.role === "superadmin") {
+          await Promise.all([loadTeam(), loadSuppliers()]);
+        }
+
+        if (!cancelled) await fetchLeads();
+      })();
     }, 0);
-    return () => clearTimeout(timer);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchLeads]);
 
