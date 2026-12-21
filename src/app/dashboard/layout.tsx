@@ -101,17 +101,12 @@ export default function DashboardLayout({
       ],
     },
     {
-      title: "LEADS",
+      title: "TOOLS",
       items: [
         {
           href: "/admin/leads",
-          label: "CRM Leads",
+          label: "Leads",
           icon: "\u25C8",
-        },
-        {
-          href: "/dashboard/enquiries",
-          label: "Enquiries",
-          icon: "\u2709",
         },
         {
           href: "/dashboard/requirements",

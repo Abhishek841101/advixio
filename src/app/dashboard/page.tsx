@@ -256,10 +256,10 @@ export default function DashboardPage() {
                 <strong>Requirements</strong>
                 <span>Buyer requests</span>
               </Link>
-              <Link href="/dashboard/enquiries" className="sd-quick">
-                <div className="sd-quick-icon">✉️</div>
-                <strong>Enquiries</strong>
-                <span>Buyer leads & status</span>
+              <Link href="/admin/dashboard" className="sd-quick">
+                <div className="sd-quick-icon">📊</div>
+                <strong>CRM</strong>
+                <span>Leads dashboard</span>
               </Link>
 
             </div>
