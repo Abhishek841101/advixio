@@ -58,7 +58,7 @@ export default function AdminTeamPage() {
     superadmin: "Full CRM access. No supplier link needed.",
   };
 
-  const token = () => (typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || "" : "");
+  const token = () => (typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "");
 
   const supplierId = (value?: SupplierRef | string | null) =>
     typeof value === "string" ? value : value?._id || "";

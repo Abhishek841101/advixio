@@ -147,7 +147,7 @@ export default function AdminEnquiriesPage() {
 
   const getToken = () =>
     typeof window !== "undefined"
-      ? localStorage.getItem("advixio_admin_token") || ""
+      ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || ""
       : "";
 
   const canAssign = admin?.role === "superadmin";

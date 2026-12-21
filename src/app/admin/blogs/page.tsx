@@ -33,7 +33,7 @@ export default function AdminBlogsPage() {
 
   const getToken = () => {
     if (typeof window === "undefined") return "";
-    return localStorage.getItem("advixio_admin_token") || "";
+    return localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "";
   };
 
   const logout = () => {

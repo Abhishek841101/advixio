@@ -186,7 +186,7 @@ export default function AdminLeadsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const getToken = () =>
-    typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || "" : "";
+    typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "";
 
   const authHeaders = () => ({
     Authorization: `Bearer ${getToken()}`,

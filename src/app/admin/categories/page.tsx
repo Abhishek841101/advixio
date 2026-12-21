@@ -59,7 +59,7 @@ type SeoFilter =
 
 function getToken() {
   if (typeof window === "undefined") return "";
-  return localStorage.getItem("advixio_admin_token") || "";
+  return localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "";
 }
 
 function hasText(value?: string | null) {

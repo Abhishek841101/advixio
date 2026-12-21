@@ -112,7 +112,7 @@ export default function AdminLeadDetailPage() {
   const [updating, setUpdating] = useState(false);
 
   const token = () =>
-    typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || "" : "";
+    typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "";
 
   const authHeaders = () => ({
     Authorization: `Bearer ${token()}`,

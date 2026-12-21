@@ -60,7 +60,7 @@ export default function AdminEnquiryDetailPage() {
   const [savingNote, setSavingNote] = useState(false);
   const [updating, setUpdating] = useState(false);
 
-  const token = () => (typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || "" : "");
+  const token = () => (typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "");
   const authHeaders = () => ({ Authorization: `Bearer ${token()}`, "Content-Type": "application/json" });
 
   const supplierIdOf = (value?: { _id?: string } | string | null) =>

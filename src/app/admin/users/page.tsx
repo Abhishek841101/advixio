@@ -71,7 +71,7 @@ export default function AdminUsersPage() {
 
   const getToken = () => {
     if (typeof window === "undefined") return null;
-    return localStorage.getItem("advixio_admin_token");
+    return (localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token"));
   };
 
   const fetchUsers = useCallback(async () => {

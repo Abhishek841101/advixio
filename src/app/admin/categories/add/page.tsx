@@ -55,7 +55,7 @@ const initialForm: CategoryForm = {
 
 function getToken() {
   if (typeof window === "undefined") return "";
-  return localStorage.getItem("advixio_admin_token") || "";
+  return localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "";
 }
 
 function slugify(value: string) {
