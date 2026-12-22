@@ -52,8 +52,9 @@ export default function ProductCard({ product }) {
     product.seller?.name?.trim() ||
     "Supplier";
 
-  const city = product.location?.city || product.seller?.city;
-  const state = product.location?.state || product.seller?.state;
+  // Prefer live supplier profile location over product snapshot.
+  const city = product.seller?.city || product.location?.city;
+  const state = product.seller?.state || product.location?.state;
   const location = [city, state].filter(Boolean).join(", ");
 
   const hasPrice =

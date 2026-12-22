@@ -238,8 +238,8 @@ export default function EnquiryForm({ slug }: Props) {
   );
 
   const location = [
-    product.location?.city || product.seller?.city,
-    product.location?.state || product.seller?.state,
+    product.seller?.city || product.location?.city,
+    product.seller?.state || product.location?.state,
     product.location?.country,
   ]
     .filter(Boolean)

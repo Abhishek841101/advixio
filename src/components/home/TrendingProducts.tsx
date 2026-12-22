@@ -296,10 +296,10 @@ export default function TrendingProducts({ initialProducts = [] }: Props) {
               const image = product.images?.[0];
 
               const location =
-                product.location?.city ||
                 product.seller?.city ||
-                product.location?.state ||
+                product.location?.city ||
                 product.seller?.state ||
+                product.location?.state ||
                 "India";
               const company =
                 product.seller?.companyName ||
