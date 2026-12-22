@@ -152,14 +152,14 @@ export default function ProductCard({ product }) {
           </p>
         )}
 
-        {product.location?.city && (
+        {(product.seller?.city || product.location?.city) && (
           <div className="product-location">
             <MapPin size={14} />
 
             <span>
-              {product.location.city}
-              {product.location.state
-                ? `, ${product.location.state}`
+              {product.seller?.city || product.location?.city}
+              {(product.seller?.state || product.location?.state)
+                ? `, ${product.seller?.state || product.location?.state}`
                 : ""}
             </span>
           </div>
