@@ -146,9 +146,9 @@ export default function ProductCard({ product }) {
           </p>
         )}
 
-        {product.companyName && (
+        {(product.seller?.companyName || product.companyName) && (
           <p className="product-company">
-            {product.companyName}
+            {product.seller?.companyName || product.companyName}
           </p>
         )}
 

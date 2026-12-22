@@ -1306,8 +1306,8 @@ function getLocation(product: Product) {
 
 function getSupplierName(product: Product) {
   return (
-    product.companyName?.trim() ||
     product.seller?.companyName?.trim() ||
+    product.companyName?.trim() ||
     product.seller?.name?.trim() ||
     "Supplier"
   );
@@ -1781,8 +1781,8 @@ export default async function ProductDetailPage({ params }: Props) {
   customFields={customFieldData}
   specifications={specificationData}
   companyName={
-    product.companyName ||
-    product.seller?.companyName ||
+    product.seller?.companyName?.trim() ||
+    product.companyName?.trim() ||
     "Not provided"
   }
   city={
@@ -1915,8 +1915,8 @@ export default async function ProductDetailPage({ params }: Props) {
             <hr />
 
             <p className="supplier-description">
-              {product.companyName
-                ? `${product.companyName} offers this product through the Advixio marketplace.`
+              {supplierName && supplierName !== "Supplier"
+                ? `${supplierName} offers this product through the Advixio marketplace.`
                 : "Trusted supplier offering quality products and industrial solutions."}
             </p>
 

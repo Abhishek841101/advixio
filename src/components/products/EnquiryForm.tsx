@@ -60,8 +60,8 @@ function formatPrice(price?: number) {
 
 function getSupplierName(product: Product) {
   return (
-    product.companyName?.trim() ||
     product.seller?.companyName?.trim() ||
+    product.companyName?.trim() ||
     product.seller?.name?.trim() ||
     "Supplier"
   );
