@@ -271,7 +271,7 @@ export default function AdminLeadDetailPage() {
   const formatBudget = (value?: number | null) =>
     value === null || value === undefined
       ? "Not specified"
-      : `₹${Number(value).toLocaleString("en-IN")}`;
+      : `\u20B9${Number(value).toLocaleString("en-IN")}`;
   const digits = lead?.buyerPhone.replace(/\D/g, "") || "";
   const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
   const whatsappMessage = lead

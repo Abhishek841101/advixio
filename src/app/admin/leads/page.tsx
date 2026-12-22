@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
   BadgeIndianRupee,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDot,
@@ -164,6 +165,7 @@ export default function AdminLeadsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [page, setPage] = useState(1);
 
   const [stats, setStats] = useState<Stats>(initialStats);
@@ -226,10 +228,37 @@ export default function AdminLeadsPage() {
     );
   };
 
+  const employeeFilterOptions = () => {
+    const map = new Map<string, string>();
+
+    for (const member of team) {
+      if (admin?.role === "supplier") {
+        if (member.role !== "salesperson" || !member.isActive) continue;
+      } else if (admin?.role === "superadmin") {
+        if (member.role !== "salesperson") continue;
+      } else {
+        continue;
+      }
+      if (member._id) map.set(member._id, member.name || "Employee");
+    }
+
+    // Fallback: include assignees from loaded leads so names still appear
+    // even if the team endpoint is unavailable/stale.
+    for (const lead of leads) {
+      const id = lead.assignedTo?._id;
+      const name = lead.assignedTo?.name;
+      if (id && name && !map.has(id)) map.set(id, name);
+    }
+
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  };
+
   const formatBudget = (value?: number | null) =>
     value === null || value === undefined
       ? ""
-      : `₹${Number(value).toLocaleString("en-IN")}`;
+      : `\u20B9${Number(value).toLocaleString("en-IN")}`;
 
   const loadMe = async () => {
     const token = getToken();
@@ -291,6 +320,7 @@ export default function AdminLeadsPage() {
         limit: "20",
         search,
         status,
+        assignedTo: assigneeFilter,
         refreshKey: String(refreshKey),
       });
 
@@ -326,7 +356,7 @@ export default function AdminLeadsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, router, refreshKey]);
+  }, [page, search, status, assigneeFilter, router, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -336,10 +366,12 @@ export default function AdminLeadsPage() {
         const currentAdmin = await loadMe();
         if (cancelled) return;
 
-        // Team/supplier lists are superadmin-only. Avoid 403s for supplier
-        // and salesperson roles, who only need their scoped leads.
+        // Team/supplier lists: superadmin needs both; supplier needs team for
+        // employee filtering (backend scopes to their salespersons).
         if (currentAdmin?.role === "superadmin") {
           await Promise.all([loadTeam(), loadSuppliers()]);
+        } else if (currentAdmin?.role === "supplier") {
+          await loadTeam();
         }
 
         if (!cancelled) await fetchLeads();
@@ -470,6 +502,7 @@ export default function AdminLeadsPage() {
       setSearch("");
       setSearchInput("");
       setStatus("all");
+      setAssigneeFilter("all");
       setRefreshKey((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to upload leads.");
@@ -528,6 +561,7 @@ export default function AdminLeadsPage() {
     setSearchInput("");
     setSearch("");
     setStatus("all");
+    setAssigneeFilter("all");
     setPage(1);
   };
 
@@ -951,7 +985,7 @@ export default function AdminLeadsPage() {
                     <Search size={16} />
                     Search
                   </button>
-                  {(search || status !== "all") && (
+                  {(searchInput.trim() || search || status !== "all" || assigneeFilter !== "all") && (
                     <button
                       type="button"
                       onClick={clearFilters}
@@ -1003,6 +1037,45 @@ export default function AdminLeadsPage() {
                     );
                   })}
                 </div>
+
+                {(admin?.role === "superadmin" || admin?.role === "supplier") && (
+                  <div className="mt-4 border-t border-slate-100 pt-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Filter by employee</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {admin?.role === "supplier"
+                            ? "See leads assigned to a specific salesperson."
+                            : "See leads assigned to a specific salesperson/employee."}
+                        </p>
+                      </div>
+                      <div className="w-full sm:w-72">
+                        <label className="sr-only" htmlFor="assignee-filter">Assigned employee</label>
+                        <div className="relative">
+                          <UserPlus size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <select
+                            id="assignee-filter"
+                            value={assigneeFilter}
+                            onChange={(e) => {
+                              setAssigneeFilter(e.target.value);
+                              setPage(1);
+                            }}
+                            className="w-full appearance-none rounded-2xl border border-slate-200 bg-white py-3 pl-9 pr-10 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                          >
+                            <option value="all">All employees</option>
+                            <option value="unassigned">Unassigned</option>
+                            {employeeFilterOptions().map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1052,22 +1125,23 @@ export default function AdminLeadsPage() {
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="grid grid-cols-1 gap-2 p-2 sm:gap-4 sm:p-5 lg:grid-cols-2">
               {leads.map((lead) => {
                 const currentStatus = statusConfig[lead.status] || statusConfig.new;
                 return (
-                  <article key={lead._id} className="p-4 sm:p-6">
-                    <div className="group rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_30px_-20px_rgba(15,23,42,0.18)] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.28)] sm:p-5">
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="flex min-w-0 items-start gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-base font-extrabold text-white shadow-sm shadow-indigo-200">
+                  <article key={lead._id} className="min-w-0">
+                    <div className="group overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_-20px_rgba(15,23,42,0.18)] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.28)]">
+                      {/* Section 1: overview */}
+                      <div className="p-4 sm:p-5">
+                        <div className="flex items-start gap-3 sm:gap-4">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-base font-extrabold text-white shadow-sm shadow-indigo-200 sm:h-12 sm:w-12">
                             {lead.buyerName?.charAt(0)?.toUpperCase() || "L"}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
-                                {lead.buyerName}
-                              </h3>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+                              {lead.buyerName || "-"}
+                            </h3>
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
                               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${currentStatus.style}`}>
                                 <span className={`h-1.5 w-1.5 rounded-full ${currentStatus.dot}`} />
                                 {currentStatus.label}
@@ -1077,26 +1151,114 @@ export default function AdminLeadsPage() {
                                   {supplierNameOf(lead.supplier)}
                                 </span>
                               )}
-                              {lead.budget !== null && lead.budget !== undefined && (
-                                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-700 ring-1 ring-amber-100">
-                                  {formatBudget(lead.budget)}
-                                </span>
-                              )}
                             </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                              <span className="inline-flex items-center gap-1.5">
-                                <CalendarDays size={13} className="text-slate-400" /> {formatDate(lead.createdAt)}
-                              </span>
-                              <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:inline-block" />
-                              <span className="font-medium text-slate-600">{lead.buyerPhone}</span>
+                            <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:p-4">
+                              <div className="flex w-full items-center justify-between gap-3">
+                                <p className="text-xl font-extrabold tracking-tight text-amber-700 sm:text-2xl">
+                                  Budget: {lead.budget !== null && lead.budget !== undefined ? formatBudget(lead.budget) : "-"}
+                                </p>
+                                <p className="inline-flex items-center gap-1.5 text-right text-xs font-semibold text-slate-500 sm:text-sm sm:whitespace-nowrap">
+                                  <CalendarDays size={13} className="shrink-0 text-slate-400" />
+                                  <span>{formatDate(lead.createdAt)}</span>
+                                </p>
+                              </div>
                             </div>
                           </div>
                         </div>
+                      </div>
 
-                        <div className="flex flex-wrap gap-2 sm:justify-end">
+                      {/* Section 2: buyer details (middle) */}
+                      <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+                        <p className="mb-3 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+                          <UserPlus size={13} className="text-indigo-500" />
+                          Buyer Details
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Phone</p>
+                            {lead.buyerPhone ? (
+                              <a href={`tel:${lead.buyerPhone.replace(/[^\d+]/g, "")}`} className="mt-1 block break-all text-sm font-semibold text-indigo-700 hover:underline">
+                                {lead.buyerPhone}
+                              </a>
+                            ) : (
+                              <p className="mt-1 text-sm font-semibold text-slate-800">-</p>
+                            )}
+                          </div>
+                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">City</p>
+                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.city || "-"}</p>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Product</p>
+                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.productName || "-"}</p>
+                          </div>
+                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Quantity</p>
+                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.quantity || "-"}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 3: requirement + status/assigned */}
+                      <div className="border-t border-slate-100 p-4 sm:p-5">
+                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
+                            <ClipboardList size={13} className="text-indigo-500" />
+                            Requirement
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                            {lead.message || "-"}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-2 gap-3">
+                          <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                            <span className="inline-flex items-center gap-2"><CircleDot size={13} className="text-indigo-500" />Status</span>
+                            <select
+                              value={lead.status}
+                              disabled={!canEditStatus || updatingId === lead._id}
+                              onChange={(e) => void updateStatus(lead._id, e.target.value as LeadStatus)}
+                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
+                            >
+                              {statusOptions.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          {canAssign ? (
+                            <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                              <span className="inline-flex items-center gap-2"><UserPlus size={13} className="text-indigo-500" />Assigned To</span>
+                              <select
+                                value={lead.assignedTo?._id || ""}
+                                disabled={assigningId === lead._id}
+                                onChange={(e) => void assignLead(lead._id, e.target.value)}
+                                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
+                              >
+                                <option value="">Unassigned</option>
+                                {assignableTeam(lead.supplier).map((member) => (
+                                  <option key={member._id} value={member._id}>
+                                    {member.name} ({member.role})
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ) : (
+                            <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                              <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400"><UserPlus size={13} className="text-indigo-500" />Assigned To</p>
+                              <p className="mt-1.5 text-sm font-semibold text-slate-700">
+                                {lead.assignedTo?.name || "Unassigned"}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                           <a
                             href={`tel:${lead.buyerPhone.replace(/[^\d+]/g, "")}`}
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-600 hover:text-white sm:flex-none sm:text-sm"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-600 hover:text-white sm:flex-none sm:text-sm"
                           >
                             <Phone size={16} /> Call
                           </a>
@@ -1104,100 +1266,17 @@ export default function AdminLeadsPage() {
                             href={whatsappHref(lead)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-emerald-200 transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-emerald-200 transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
                           >
                             <MessageCircle size={16} /> WhatsApp
                           </a>
-                        </div>
-                      </div>
-
-                      <div className="mt-5 grid gap-3 md:grid-cols-2">
-                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                            <UserPlus size={13} className="text-indigo-500" />
-                            Buyer Details
-                          </p>
-                          <p className="text-sm font-bold text-slate-800">{lead.buyerName}</p>
-                          <p className="mt-1 break-all text-sm text-slate-500">{lead.buyerPhone}</p>
-                          {(lead.city || lead.productName) && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {lead.city && (
-                                <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700">City: {lead.city}</span>
-                              )}
-                              {lead.productName && (
-                                <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">Product: {lead.productName}</span>
-                              )}
-                            </div>
-                          )}
-                          {lead.quantity && (
-                            <p className="mt-3 inline-flex rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Quantity: {lead.quantity}</p>
-                          )}
-                        </div>
-                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                            <ClipboardList size={13} className="text-indigo-500" />
-                            Requirement
-                          </p>
-                          <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                            {lead.message || "No notes provided."}
-                          </p>
-                          {lead.budget !== null && lead.budget !== undefined && (
-                            <p className="mt-3 inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                              Budget: {formatBudget(lead.budget)}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                          <span className="inline-flex items-center gap-2"><CircleDot size={13} className="text-indigo-500" />Status</span>
-                          <select
-                            value={lead.status}
-                            disabled={!canEditStatus || updatingId === lead._id}
-                            onChange={(e) => void updateStatus(lead._id, e.target.value as LeadStatus)}
-                            className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
+                          <Link
+                            href={`/admin/leads/${lead._id}`}
+                            className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold !text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:!text-white sm:col-span-1 sm:ml-auto"
                           >
-                            {statusOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        {canAssign ? (
-                          <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                            <span className="inline-flex items-center gap-2"><UserPlus size={13} className="text-indigo-500" />Assigned To</span>
-                            <select
-                              value={lead.assignedTo?._id || ""}
-                              disabled={assigningId === lead._id}
-                              onChange={(e) => void assignLead(lead._id, e.target.value)}
-                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
-                            >
-                              <option value="">Unassigned</option>
-                              {assignableTeam(lead.supplier).map((member) => (
-                                <option key={member._id} value={member._id}>
-                                  {member.name} ({member.role})
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : (
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400"><UserPlus size={13} className="text-indigo-500" />Assigned To</p>
-                            <p className="mt-1.5 text-sm font-semibold text-slate-700">
-                              {lead.assignedTo?.name || "Unassigned"}
-                            </p>
-                          </div>
-                        )}
-
-                        <Link
-                          href={`/admin/leads/${lead._id}`}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold !text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:!text-white"
-                        >
-                          Open Lead <ChevronRight size={15} />
-                        </Link>
+                            Open Lead <ChevronRight size={15} />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </article>
