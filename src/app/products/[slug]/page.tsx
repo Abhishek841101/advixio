@@ -1281,6 +1281,11 @@ function formatPrice(price?: number) {
 function getLocation(product: Product) {
   const productLocation = product.location;
 
+  // Prefer live supplier profile location; fall back to product snapshot.
+  if (product.seller?.city || product.seller?.state) {
+    return [product.seller.city, product.seller.state].filter(Boolean).join(", ");
+  }
+
   if (
     productLocation?.city ||
     productLocation?.state ||
@@ -1291,12 +1296,6 @@ function getLocation(product: Product) {
       productLocation.state,
       productLocation.country,
     ]
-      .filter(Boolean)
-      .join(", ");
-  }
-
-  if (product.seller?.city || product.seller?.state) {
-    return [product.seller.city, product.seller.state]
       .filter(Boolean)
       .join(", ");
   }
@@ -1786,13 +1785,13 @@ export default async function ProductDetailPage({ params }: Props) {
     "Not provided"
   }
   city={
-    product.location?.city ||
     product.seller?.city ||
+    product.location?.city ||
     "Not provided"
   }
   state={
-    product.location?.state ||
     product.seller?.state ||
+    product.location?.state ||
     "Not provided"
   }
   country={product.location?.country || "India"}
