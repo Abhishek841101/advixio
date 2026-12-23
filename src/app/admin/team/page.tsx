@@ -51,11 +51,12 @@ export default function AdminTeamPage() {
   const [roleEdits, setRoleEdits] = useState<Record<string, Role>>({});
   const [supplierEdits, setSupplierEdits] = useState<Record<string, string>>({});
   const [savingMemberId, setSavingMemberId] = useState("");
+  const [accessDenied, setAccessDenied] = useState(false);
 
   const roleHelp: Record<Role, string> = {
-    salesperson: "Sees only assigned leads and enquiries for the selected supplier. Can update status and notes.",
-    supplier: "Sees all leads and enquiries for the selected supplier. Read-only.",
-    superadmin: "Full CRM access. No supplier link needed.",
+    salesperson: "Sees only assigned leads for the selected supplier. Can update status and notes.",
+    supplier: "Sees all leads for the selected supplier. Read-only.",
+    superadmin: "Full CRM access. Managed only on the server.",
   };
 
   const token = () => (typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "");
@@ -93,7 +94,8 @@ export default function AdminTeamPage() {
       const res = await fetch(`${API_URL}/admin/team`, { headers: { Authorization: `Bearer ${t}` }, cache: "no-store" });
       const json = await res.json();
       if (res.status === 401 || res.status === 403) {
-        setError(json.message || "Access denied.");
+        setAccessDenied(true);
+        setError(json.message || "Only superadmin can manage the CRM team.");
         return;
       }
       if (!res.ok || !json.success) throw new Error(json.message || "Unable to load team.");
@@ -196,7 +198,7 @@ export default function AdminTeamPage() {
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">CRM Team & Roles</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Supplier accounts are view-only. Sales people see only their assigned leads under one supplier. Only Superadmin can create, assign, upload and manage the team.
+              Supplier accounts are view-only. Sales people see only their assigned leads under one supplier. Only Superadmin can create, assign, upload and manage the team. Superadmin is created on the server, not here.
             </p>
           </div>
           <Link href="/admin/leads" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600">← Leads</Link>
@@ -205,18 +207,26 @@ export default function AdminTeamPage() {
         {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
         {message && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{message}</div>}
 
+        {accessDenied ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <h2 className="text-lg font-extrabold text-slate-900">Access denied</h2>
+            <p className="mt-2 text-sm text-slate-500">
+              Only the superadmin can manage the CRM team. The superadmin account is created on the server.
+            </p>
+            <Link href="/admin/leads" className="mt-5 inline-flex rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700">← Back to Leads</Link>
+          </div>
+        ) : (
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-base font-extrabold text-slate-900">Add Team Member</h2>
             <form onSubmit={createMember} className="mt-4 space-y-3">
               <Input label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
               <Input label="Email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-              <Input label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder="Min 8 characters" />
+              <Input label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder="Min 12 characters" />
               <label className="block text-xs font-semibold text-slate-500">Role
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role, supplier: "" })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400">
                   <option value="salesperson">Sales Person</option>
                   <option value="supplier">Supplier (view-only)</option>
-                  <option value="superadmin">Super Admin</option>
                 </select>
               </label>
               <p className="-mt-1 text-[11px] text-slate-400">{roleHelp[form.role]}</p>
@@ -239,8 +249,8 @@ export default function AdminTeamPage() {
                   </select>
                   <span className="mt-1 block text-[11px] text-slate-400">
                     {form.role === "supplier"
-                      ? "This account can view only this supplier's leads and enquiries."
-                      : "This sales person will receive only leads and enquiries for this supplier."}
+                      ? "This account can view only this supplier's leads (read-only)."
+                      : "This sales person will receive only leads for this supplier."}
                   </span>
                   {suppliers.length === 0 && (
                     <span className="mt-1 block text-[11px] text-rose-500">
@@ -302,7 +312,6 @@ export default function AdminTeamPage() {
                           >
                             <option value="salesperson">Sales Person</option>
                             <option value="supplier">Supplier (view-only)</option>
-                            <option value="superadmin">Super Admin</option>
                           </select>
                         </label>
                         <label className="text-xs font-semibold text-slate-500">Status
@@ -376,6 +385,7 @@ export default function AdminTeamPage() {
             )}
           </section>
         </div>
+        )}
       </div>
     </main>
   );

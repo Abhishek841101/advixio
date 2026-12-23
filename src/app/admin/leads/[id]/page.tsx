@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { buildBuyerWhatsAppMessage } from "@/lib/contact";
+import {
+  getFollowUpBadge,
+  priorityConfig,
+  priorityOptions,
+  toDateInputValue,
+  type LeadPriority,
+} from "@/lib/leadPlan";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -56,6 +63,8 @@ type Lead = {
   message?: string;
   supplier?: SupplierRef | string | null;
   status: LeadStatus | string;
+  priority?: LeadPriority | null;
+  followUpAt?: string | null;
   notes?: Note[];
   assignedTo?: { _id?: string; name?: string; role?: string } | null;
   assignedBy?: { name?: string; role?: string } | null;
@@ -97,6 +106,27 @@ const statusLabel = (status: string) =>
   ({ contacted: "Contacted", closed: "Closed" } as Record<string, string>)[status] ||
   status;
 
+const deriveFormsFromLead = (lead: Lead) => {
+  const supplierId =
+    typeof lead.supplier === "string" ? lead.supplier : lead.supplier?._id || "";
+  return {
+    editForm: {
+      buyerName: lead.buyerName || "",
+      buyerPhone: lead.buyerPhone || "",
+      quantity: lead.quantity || "",
+      city: lead.city || "",
+      productName: lead.productName || "",
+      budget: lead.budget === null || lead.budget === undefined ? "" : String(lead.budget),
+      source: lead.source || "Manual",
+      message: lead.message || "",
+      supplier: supplierId,
+      assignedTo: lead.assignedTo?._id || "",
+    },
+    planPriority: lead.priority || "",
+    planFollowUp: toDateInputValue(lead.followUpAt),
+  };
+};
+
 export default function AdminLeadDetailPage() {
   const params = useParams<{ id: string }>();
   const id = String(params?.id || "");
@@ -110,6 +140,24 @@ export default function AdminLeadDetailPage() {
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    buyerName: "",
+    buyerPhone: "",
+    quantity: "",
+    city: "",
+    productName: "",
+    budget: "",
+    source: "Manual",
+    message: "",
+    supplier: "",
+    assignedTo: "",
+  });
+  const [planPriority, setPlanPriority] = useState<string>("");
+  const [planFollowUp, setPlanFollowUp] = useState("");
+  const [savingPlan, setSavingPlan] = useState(false);
 
   const token = () =>
     typeof window !== "undefined" ? localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token") || "" : "";
@@ -139,7 +187,7 @@ export default function AdminLeadDetailPage() {
             headers: { Authorization: `Bearer ${t}` },
             cache: "no-store",
           }),
-          fetch(`${API_URL}/admin/team`, {
+          fetch(`${API_URL}/admin/employees`, {
             headers: { Authorization: `Bearer ${t}` },
             cache: "no-store",
           }),
@@ -159,7 +207,16 @@ export default function AdminLeadDetailPage() {
         if (!leadRes.ok || !leadJson.success) {
           throw new Error(leadJson.message || "Unable to load lead.");
         }
-        setLead(leadJson.data || null);
+        if (leadJson.data) {
+          const nextLead = leadJson.data as Lead;
+          setLead(nextLead);
+          const derived = deriveFormsFromLead(nextLead);
+          setEditForm(derived.editForm);
+          setPlanPriority(derived.planPriority);
+          setPlanFollowUp(derived.planFollowUp);
+        } else {
+          setLead(null);
+        }
 
         if (teamRes.ok) {
           const teamJson = await teamRes.json();
@@ -244,6 +301,106 @@ export default function AdminLeadDetailPage() {
     }
   };
 
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!lead) return;
+    setError("");
+
+    if (editForm.buyerName.trim().length < 2) {
+      setError("Please enter the buyer's name.");
+      return;
+    }
+    if (editForm.buyerPhone.replace(/\D/g, "").length < 10) {
+      setError("Please enter a valid mobile number.");
+      return;
+    }
+    const budgetRaw = editForm.budget.trim();
+    if (budgetRaw && (!/^\d+(\.\d{1,2})?$/.test(budgetRaw) || Number(budgetRaw) < 0)) {
+      setError("Budget must be a numeric amount.");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${API_URL}/leads/${lead._id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          buyerName: editForm.buyerName.trim(),
+          buyerPhone: editForm.buyerPhone.trim(),
+          quantity: editForm.quantity.trim(),
+          city: editForm.city.trim(),
+          productName: editForm.productName.trim(),
+          budget: budgetRaw ? Number(budgetRaw) : null,
+          source: editForm.source.trim() || "Manual",
+          message: editForm.message.trim(),
+          supplier: editForm.supplier || null,
+          assignedTo: editForm.assignedTo || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to update lead.");
+      const updated = json.data as Lead;
+      setLead(updated);
+      const derived = deriveFormsFromLead(updated);
+      setEditForm(derived.editForm);
+      setPlanPriority(derived.planPriority);
+      setPlanFollowUp(derived.planFollowUp);
+      setShowEdit(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update lead.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const deleteLead = async () => {
+    if (!lead) return;
+    if (!window.confirm(`Delete lead for "${lead.buyerName}"? This cannot be undone.`)) return;
+    setDeleting(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/leads/${lead._id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to delete lead.");
+      router.replace("/admin/leads");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete lead.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const savePlan = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!lead) return;
+    setSavingPlan(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/leads/${lead._id}/plan`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          priority: planPriority || null,
+          followUpAt: planFollowUp || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to update follow-up and priority.");
+      const updated = json.data as Lead;
+      setLead(updated);
+      setPlanPriority(updated.priority || "");
+      setPlanFollowUp(toDateInputValue(updated.followUpAt));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update follow-up and priority.");
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
   const canAssign = admin?.role === "superadmin";
   const canEditStatus = admin?.role === "superadmin" || admin?.role === "salesperson";
 
@@ -300,12 +457,33 @@ export default function AdminLeadDetailPage() {
               Assign owner, update status and track activity notes.
             </p>
           </div>
-          <Link
-            href="/admin/leads"
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600"
-          >
-            ← Back to Leads
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {canAssign && lead && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowEdit((value) => !value)}
+                  className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100"
+                >
+                  {showEdit ? "Close Edit" : "Edit Lead"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void deleteLead()}
+                  disabled={deleting}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                >
+                  {deleting ? "Deleting..." : "Delete Lead"}
+                </button>
+              </>
+            )}
+            <Link
+              href="/admin/leads"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm hover:border-indigo-200 hover:text-indigo-600"
+            >
+              ← Back to Leads
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -350,6 +528,24 @@ export default function AdminLeadDetailPage() {
                     >
                       {statusLabel(lead.status)}
                     </span>
+                    {canEditStatus && lead.priority && (
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ring-1 ${
+                          priorityConfig[lead.priority].style
+                        }`}
+                      >
+                        {priorityConfig[lead.priority].label}
+                      </span>
+                    )}
+                    {canEditStatus && getFollowUpBadge(lead.followUpAt) && (
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ring-1 ${
+                          getFollowUpBadge(lead.followUpAt)?.style
+                        }`}
+                      >
+                        {getFollowUpBadge(lead.followUpAt)?.label}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -374,6 +570,15 @@ export default function AdminLeadDetailPage() {
                     label="Assigned by"
                     value={lead.assignedBy?.name || "—"}
                   />
+                  {canEditStatus && (
+                    <Info label="Priority" value={lead.priority ? priorityConfig[lead.priority].label : "Not set"} />
+                  )}
+                  {canEditStatus && (
+                    <Info
+                      label="Follow-up"
+                      value={lead.followUpAt ? fmt(lead.followUpAt) : "Not set"}
+                    />
+                  )}
                 </div>
 
                 <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
@@ -385,6 +590,123 @@ export default function AdminLeadDetailPage() {
                   </p>
                 </div>
               </div>
+
+              {canAssign && showEdit && (
+                <div className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <h3 className="text-base font-extrabold text-slate-900">Edit Lead</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowEdit(false)}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <form onSubmit={saveEdit} className="grid gap-3 sm:grid-cols-2">
+                    <DetailField label="Buyer Name" required>
+                      <input
+                        value={editForm.buyerName}
+                        onChange={(e) => setEditForm({ ...editForm, buyerName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Mobile Number" required>
+                      <input
+                        value={editForm.buyerPhone}
+                        onChange={(e) => setEditForm({ ...editForm, buyerPhone: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="City">
+                      <input
+                        value={editForm.city}
+                        onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Product / Service">
+                      <input
+                        value={editForm.productName}
+                        onChange={(e) => setEditForm({ ...editForm, productName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Quantity">
+                      <input
+                        value={editForm.quantity}
+                        onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Budget">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editForm.budget}
+                        onChange={(e) => setEditForm({ ...editForm, budget: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Source">
+                      <input
+                        value={editForm.source}
+                        onChange={(e) => setEditForm({ ...editForm, source: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </DetailField>
+                    <DetailField label="Assigned to (sales person)">
+                      <select
+                        value={editForm.assignedTo}
+                        onChange={(e) => setEditForm({ ...editForm, assignedTo: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      >
+                        <option value="">Unassigned</option>
+                        {team
+                          .filter(
+                            (member) =>
+                              member.isActive &&
+                              member.role === "salesperson" &&
+                              Boolean(editForm.supplier) &&
+                              supplierIdOf(member.supplier) === editForm.supplier
+                          )
+                          .map((member) => (
+                            <option key={member._id} value={member._id}>
+                              {member.name}
+                            </option>
+                          ))}
+                      </select>
+                    </DetailField>
+                    <div className="sm:col-span-2">
+                      <DetailField label="Requirement / Notes">
+                        <textarea
+                          value={editForm.message}
+                          onChange={(e) => setEditForm({ ...editForm, message: e.target.value })}
+                          rows={3}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                        />
+                      </DetailField>
+                    </div>
+                    <div className="sm:col-span-2 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowEdit(false)}
+                        className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingEdit}
+                        className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        {savingEdit ? "Saving..." : "Save Changes"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-base font-extrabold text-slate-900">Notes / Activity</h3>
@@ -488,6 +810,79 @@ export default function AdminLeadDetailPage() {
                 </div>
               </div>
 
+              {canEditStatus && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="text-base font-extrabold text-slate-900">Follow-up &amp; Priority</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Set a priority and next follow-up date to track reminders.
+                  </p>
+                  <form onSubmit={savePlan} className="mt-4 space-y-4">
+                    <label className="block text-xs font-semibold text-slate-500">
+                      Priority
+                      <select
+                        value={planPriority}
+                        onChange={(e) => setPlanPriority(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      >
+                        <option value="">No priority</option>
+                        {priorityOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">
+                      Next follow-up date
+                      <input
+                        type="date"
+                        value={planFollowUp}
+                        onChange={(e) => setPlanFollowUp(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="submit"
+                        disabled={savingPlan}
+                        className="flex-1 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        {savingPlan ? "Saving..." : "Save Plan"}
+                      </button>
+                      {(planPriority || planFollowUp) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlanPriority("");
+                            setPlanFollowUp("");
+                          }}
+                          className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {canAssign && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
+                  <h3 className="text-base font-extrabold text-rose-800">Danger Zone</h3>
+                  <p className="mt-1 text-xs text-rose-700/80">
+                    Deleting this lead removes it and its notes permanently.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void deleteLead()}
+                    disabled={deleting}
+                    className="mt-3 w-full rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {deleting ? "Deleting..." : "Delete Lead"}
+                  </button>
+                </div>
+              )}
+
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-base font-extrabold text-slate-900">Quick Actions</h3>
                 <div className="mt-4 flex flex-col gap-2">
@@ -521,5 +916,22 @@ function Info({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
       <p className="mt-1 break-words text-sm font-semibold text-slate-700">{value}</p>
     </div>
+  );
+}
+
+function DetailField({
+  label,
+  required,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block text-xs font-semibold text-slate-500">
+      {label} {required && <span className="text-rose-500">*</span>}
+      <div className="mt-1">{children}</div>
+    </label>
   );
 }

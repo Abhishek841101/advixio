@@ -108,7 +108,7 @@ export default function AdminUsersPage() {
 
       const result = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
         router.replace("/login");
@@ -196,7 +196,7 @@ export default function AdminUsersPage() {
 
       const result = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
         router.replace("/login");
@@ -257,7 +257,7 @@ export default function AdminUsersPage() {
 
       const result = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
         router.replace("/login");

@@ -6,7 +6,16 @@ import { useRouter } from "next/navigation";
 import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
+  followUpFilterOptions,
+  getFollowUpBadge,
+  priorityConfig,
+  priorityOptions,
+  type FollowUpFilter,
+  type LeadPriority,
+} from "@/lib/leadPlan";
+import {
   BadgeIndianRupee,
+  CalendarClock,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -14,14 +23,17 @@ import {
   CircleDot,
   ClipboardList,
   Filter,
+  Flame,
   Layers,
   MessageCircle,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   TrendingUp,
   UserPlus,
   X,
@@ -85,6 +97,8 @@ type Lead = {
   message?: string;
   supplier?: SupplierRef | string | null;
   status: LeadStatus | string;
+  priority?: LeadPriority | null;
+  followUpAt?: string | null;
   notes?: Note[];
   assignedTo?: { _id?: string; name?: string; role?: string } | null;
   createdAt: string;
@@ -111,6 +125,20 @@ type Pagination = {
 
 type Stats = { total: number; new: number; interest: number; paymentDone: number };
 type StatusFilter = "all" | LeadStatus;
+type PriorityFilter = "all" | LeadPriority;
+
+type EditForm = {
+  buyerName: string;
+  buyerPhone: string;
+  quantity: string;
+  city: string;
+  productName: string;
+  budget: string;
+  source: string;
+  message: string;
+  supplier: string;
+  assignedTo: string;
+};
 
 const initialStats: Stats = { total: 0, new: 0, interest: 0, paymentDone: 0 };
 const initialPagination: Pagination = { total: 0, page: 1, limit: 20, totalPages: 1 };
@@ -150,6 +178,7 @@ const emptyForm = {
   city: "",
   productName: "",
   budget: "",
+  source: "Manual",
   message: "",
   supplier: "",
   assignedTo: "",
@@ -166,6 +195,8 @@ export default function AdminLeadsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
+  const [followUpFilter, setFollowUpFilter] = useState<FollowUpFilter>("all");
   const [page, setPage] = useState(1);
 
   const [stats, setStats] = useState<Stats>(initialStats);
@@ -175,6 +206,10 @@ export default function AdminLeadsPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [updatingId, setUpdatingId] = useState("");
   const [assigningId, setAssigningId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const [editForm, setEditForm] = useState<EditForm>(emptyForm);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -282,7 +317,7 @@ export default function AdminLeadsPage() {
     const token = getToken();
     if (!token) return;
     try {
-      const res = await fetch(`${API_URL}/admin/team`, {
+      const res = await fetch(`${API_URL}/admin/employees`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
@@ -323,6 +358,10 @@ export default function AdminLeadsPage() {
         assignedTo: assigneeFilter,
         refreshKey: String(refreshKey),
       });
+      if (admin?.role !== "supplier") {
+        params.set("priority", priorityFilter);
+        params.set("followUp", followUpFilter);
+      }
 
       const response = await fetch(`${API_URL}/leads?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -356,7 +395,7 @@ export default function AdminLeadsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, assigneeFilter, router, refreshKey]);
+  }, [page, search, status, assigneeFilter, priorityFilter, followUpFilter, admin?.role, router, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -366,7 +405,7 @@ export default function AdminLeadsPage() {
         const currentAdmin = await loadMe();
         if (cancelled) return;
 
-        // Team/supplier lists: superadmin needs both; supplier needs team for
+        // Employee/supplier lists: superadmin needs both; supplier needs employees for
         // employee filtering (backend scopes to their salespersons).
         if (currentAdmin?.role === "superadmin") {
           await Promise.all([loadTeam(), loadSuppliers()]);
@@ -417,6 +456,7 @@ export default function AdminLeadsPage() {
         productName: form.productName.trim(),
         budget: budgetRaw ? Number(budgetRaw) : null,
         message: form.message.trim(),
+        source: form.source.trim() || "Manual",
         supplier: canAssign ? form.supplier || null : undefined,
         assignedTo: canAssign ? form.assignedTo || null : undefined,
       };
@@ -503,6 +543,8 @@ export default function AdminLeadsPage() {
       setSearchInput("");
       setStatus("all");
       setAssigneeFilter("all");
+      setPriorityFilter("all");
+      setFollowUpFilter("all");
       setRefreshKey((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to upload leads.");
@@ -551,6 +593,94 @@ export default function AdminLeadsPage() {
     }
   };
 
+  const openEdit = (lead: Lead) => {
+    setError("");
+    setEditingLead(lead);
+    setEditForm({
+      buyerName: lead.buyerName || "",
+      buyerPhone: lead.buyerPhone || "",
+      quantity: lead.quantity || "",
+      city: lead.city || "",
+      productName: lead.productName || "",
+      budget: lead.budget === null || lead.budget === undefined ? "" : String(lead.budget),
+      source: lead.source || "Manual",
+      message: lead.message || "",
+      supplier: supplierIdOf(lead.supplier),
+      assignedTo: lead.assignedTo?._id || "",
+    });
+  };
+
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingLead) return;
+    setError("");
+
+    if (editForm.buyerName.trim().length < 2) {
+      setError("Please enter the buyer's name.");
+      return;
+    }
+    if (editForm.buyerPhone.replace(/\D/g, "").length < 10) {
+      setError("Please enter a valid mobile number.");
+      return;
+    }
+    const budgetRaw = editForm.budget.trim();
+    if (budgetRaw && (!/^\d+(\.\d{1,2})?$/.test(budgetRaw) || Number(budgetRaw) < 0)) {
+      setError("Budget must be a numeric amount.");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${API_URL}/leads/${editingLead._id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          buyerName: editForm.buyerName.trim(),
+          buyerPhone: editForm.buyerPhone.trim(),
+          quantity: editForm.quantity.trim(),
+          city: editForm.city.trim(),
+          productName: editForm.productName.trim(),
+          budget: budgetRaw ? Number(budgetRaw) : null,
+          source: editForm.source.trim() || "Manual",
+          message: editForm.message.trim(),
+          supplier: editForm.supplier || null,
+          assignedTo: editForm.assignedTo || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to update lead.");
+      const updated = json.data as Lead;
+      setLeads((prev) => prev.map((lead) => (lead._id === updated._id ? updated : lead)));
+      setEditingLead(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update lead.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const deleteLead = async (lead: Lead) => {
+    if (!window.confirm(`Delete lead for "${lead.buyerName}"? This cannot be undone.`)) {
+      return;
+    }
+    setDeletingId(lead._id);
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/leads/${lead._id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Unable to delete lead.");
+      setLeads((prev) => prev.filter((item) => item._id !== lead._id));
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete lead.");
+    } finally {
+      setDeletingId("");
+    }
+  };
+
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     setPage(1);
@@ -562,6 +692,8 @@ export default function AdminLeadsPage() {
     setSearch("");
     setStatus("all");
     setAssigneeFilter("all");
+    setPriorityFilter("all");
+    setFollowUpFilter("all");
     setPage(1);
   };
 
@@ -650,6 +782,12 @@ export default function AdminLeadsPage() {
                   Team
                 </Link>
               )}
+              <Link
+                href="/admin/change-password"
+                className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              >
+                Change Password
+              </Link>
               {canAssign && (
                 <button
                   onClick={() => setShowCreate((value) => !value)}
@@ -985,7 +1123,7 @@ export default function AdminLeadsPage() {
                     <Search size={16} />
                     Search
                   </button>
-                  {(searchInput.trim() || search || status !== "all" || assigneeFilter !== "all") && (
+                  {(searchInput.trim() || search || status !== "all" || assigneeFilter !== "all" || priorityFilter !== "all" || followUpFilter !== "all") && (
                     <button
                       type="button"
                       onClick={clearFilters}
@@ -1076,6 +1214,63 @@ export default function AdminLeadsPage() {
                     </div>
                   </div>
                 )}
+
+                {canEditStatus && (
+                  <div className="mt-4 border-t border-slate-100 pt-4">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Priority</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {([{ value: "all", label: "All Priority" } as const, ...priorityOptions]).map((option) => {
+                            const active = priorityFilter === option.value;
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => {
+                                  setPriorityFilter(option.value);
+                                  setPage(1);
+                                }}
+                                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                                  active
+                                    ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                                    : "border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-indigo-700"
+                                }`}
+                              >
+                                {option.value !== "all" && <Flame size={12} />}
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="w-full lg:w-64">
+                        <label htmlFor="followup-filter" className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                          Follow-up
+                        </label>
+                        <div className="relative mt-2">
+                          <CalendarClock size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <select
+                            id="followup-filter"
+                            value={followUpFilter}
+                            onChange={(e) => {
+                              setFollowUpFilter(e.target.value as FollowUpFilter);
+                              setPage(1);
+                            }}
+                            className="w-full appearance-none rounded-2xl border border-slate-200 bg-white py-3 pl-9 pr-10 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                          >
+                            {followUpFilterOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1128,6 +1323,9 @@ export default function AdminLeadsPage() {
             <div className="grid grid-cols-1 gap-2 p-2 sm:gap-4 sm:p-5 lg:grid-cols-2">
               {leads.map((lead) => {
                 const currentStatus = statusConfig[lead.status] || statusConfig.new;
+                const priorityBadge =
+                  canEditStatus && lead.priority ? priorityConfig[lead.priority] : null;
+                const followUpBadge = canEditStatus ? getFollowUpBadge(lead.followUpAt) : null;
                 return (
                   <article key={lead._id} className="min-w-0">
                     <div className="group overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_-20px_rgba(15,23,42,0.18)] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.28)]">
@@ -1149,6 +1347,18 @@ export default function AdminLeadsPage() {
                               {lead.supplier && (
                                 <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-700 ring-1 ring-violet-100">
                                   {supplierNameOf(lead.supplier)}
+                                </span>
+                              )}
+                              {priorityBadge && (
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${priorityBadge.style}`}>
+                                  <span className={`h-1.5 w-1.5 rounded-full ${priorityBadge.dot}`} />
+                                  {priorityBadge.label}
+                                </span>
+                              )}
+                              {followUpBadge && (
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${followUpBadge.style}`}>
+                                  <CalendarClock size={11} />
+                                  {followUpBadge.label}
                                 </span>
                               )}
                             </div>
@@ -1270,6 +1480,25 @@ export default function AdminLeadsPage() {
                           >
                             <MessageCircle size={16} /> WhatsApp
                           </a>
+                          {canAssign && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEdit(lead)}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-extrabold text-indigo-700 transition hover:bg-indigo-100 sm:flex-none sm:text-sm"
+                              >
+                                <Pencil size={15} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void deleteLead(lead)}
+                                disabled={deletingId === lead._id}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60 sm:flex-none sm:text-sm"
+                              >
+                                <Trash2 size={15} /> {deletingId === lead._id ? "Deleting..." : "Delete"}
+                              </button>
+                            </>
+                          )}
                           <Link
                             href={`/admin/leads/${lead._id}`}
                             className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold !text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:!text-white sm:col-span-1 sm:ml-auto"
@@ -1309,6 +1538,143 @@ export default function AdminLeadsPage() {
             </div>
           )}
         </section>
+
+        {canAssign && editingLead && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6">
+            <div className="my-4 w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
+              <div className="mb-5 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Superadmin</p>
+                  <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900">
+                    Edit Lead
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Update buyer details, requirement, supplier and assignment.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingLead(null)}
+                  className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+                  aria-label="Close edit form"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={saveEdit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Buyer Name" required>
+                  <input
+                    value={editForm.buyerName}
+                    onChange={(e) => setEditForm({ ...editForm, buyerName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Mobile Number" required>
+                  <input
+                    value={editForm.buyerPhone}
+                    onChange={(e) => setEditForm({ ...editForm, buyerPhone: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="City">
+                  <input
+                    value={editForm.city}
+                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Product Name">
+                  <input
+                    value={editForm.productName}
+                    onChange={(e) => setEditForm({ ...editForm, productName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Quantity">
+                  <input
+                    value={editForm.quantity}
+                    onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Budget">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editForm.budget}
+                    onChange={(e) => setEditForm({ ...editForm, budget: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Source">
+                  <input
+                    value={editForm.source}
+                    onChange={(e) => setEditForm({ ...editForm, source: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  />
+                </Field>
+                <Field label="Supplier">
+                  <select
+                    value={editForm.supplier}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, supplier: e.target.value, assignedTo: "" })
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  >
+                    <option value="">No supplier</option>
+                    {suppliers.map((supplier) => (
+                      <option key={supplier._id} value={supplier._id}>
+                        {supplier.companyName || supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Assign To">
+                  <select
+                    value={editForm.assignedTo}
+                    onChange={(e) => setEditForm({ ...editForm, assignedTo: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                  >
+                    <option value="">Unassigned</option>
+                    {assignableTeam(editForm.supplier).map((member) => (
+                      <option key={member._id} value={member._id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <Field label="Requirement / Notes">
+                    <textarea
+                      value={editForm.message}
+                      onChange={(e) => setEditForm({ ...editForm, message: e.target.value })}
+                      rows={3}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                    />
+                  </Field>
+                </div>
+                <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-3">
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {savingEdit ? "Saving..." : "Save Changes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingLead(null)}
+                    className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );
