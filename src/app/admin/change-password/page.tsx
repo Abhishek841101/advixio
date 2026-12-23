@@ -50,8 +50,8 @@ export default function AdminChangePasswordPage() {
       return;
     }
 
-    if (newPassword.length < 12) {
-      setError("New password must be at least 12 characters.");
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters.");
       return;
     }
 
@@ -169,7 +169,7 @@ export default function AdminChangePasswordPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
-                placeholder="Minimum 12 characters"
+                placeholder="Minimum 8 characters"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
               />
             </Field>
@@ -196,7 +196,7 @@ export default function AdminChangePasswordPage() {
             </label>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-500">
-              Use at least 12 characters. The server never stores your password
+              Use at least 8 characters. The server never stores your password
               in plain text. If you forget this password, use{" "}
               <span className="font-semibold text-slate-700">
                 npm run reset-super-admin-password

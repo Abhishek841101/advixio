@@ -222,7 +222,7 @@ export default function AdminTeamPage() {
             <form onSubmit={createMember} className="mt-4 space-y-3">
               <Input label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
               <Input label="Email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-              <Input label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder="Min 12 characters" />
+              <Input label="Password" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder="Min 8 characters" />
               <label className="block text-xs font-semibold text-slate-500">Role
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role, supplier: "" })} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400">
                   <option value="salesperson">Sales Person</option>
