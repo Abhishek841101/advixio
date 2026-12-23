@@ -397,9 +397,9 @@ export default function SuppliersPageClient() {
                         type="button"
                         onClick={() => setSearchInput("")}
                         aria-label="Clear search"
-                        className="rounded-lg px-2 py-1 text-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
+                        className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-white/10 hover:text-white"
                       >
-                        ├ù
+                        ×
                       </button>
                     )}
                   </div>
@@ -600,7 +600,7 @@ export default function SuppliersPageClient() {
                 onClick={() => setSearchInput("")}
                 className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
               >
-                Clear search <span aria-hidden="true">├ù</span>
+                Clear search <span aria-hidden="true">×</span>
               </button>
             )}
           </div>
