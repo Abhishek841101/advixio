@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { buildWhatsAppWelcomeUrl } from "@/lib/whatsapp";
 
 const API_URL =
 process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -36,8 +36,6 @@ state?: string;
 };
 
 export default function RegisterPage() {
-const router = useRouter();
-
 const [form, setForm] = useState<RegisterForm>({
 name: "",
 email: "",
@@ -51,7 +49,10 @@ state: "",
 
 const [loading, setLoading] = useState(false);
 const [error, setError] = useState("");
-const [success, setSuccess] = useState("");
+const [welcome, setWelcome] = useState<{
+  name: string;
+  phone: string;
+} | null>(null);
 
 const handleChange = (
 event: React.ChangeEvent<HTMLInputElement>
@@ -74,7 +75,6 @@ event.preventDefault();
 
 
 setError("");
-setSuccess("");
 
 /* ==============================
    FRONTEND VALIDATION
@@ -87,6 +87,25 @@ if (!form.name.trim()) {
 
 if (!form.email.trim()) {
   setError("Please enter your email.");
+  return;
+}
+
+const phone = form.phone.trim();
+const phoneDigits = phone.replace(/\D/g, "");
+
+if (!phone) {
+  setError("Please enter your mobile number.");
+  return;
+}
+
+if (
+  !/^[0-9+\-\s()]{10,20}$/.test(phone) ||
+  phoneDigits.length < 10 ||
+  phoneDigits.length > 15
+) {
+  setError(
+    "Please enter a valid mobile number (10-15 digits)."
+  );
   return;
 }
 
@@ -183,21 +202,13 @@ try {
   );
 
   /* ==============================
-     SUCCESS
+     WELCOME / WHATSAPP STEP
   ============================== */
 
-  setSuccess(
-    "Account created successfully!"
-  );
-
-  /* ==============================
-     DASHBOARD REDIRECT
-  ============================== */
-
-  setTimeout(() => {
-   router.push("/");
-    router.refresh();
-  }, 700);
+  setWelcome({
+    name: user.name,
+    phone: user.phone || phone,
+  });
 
 } catch (error) {
   console.error(
@@ -222,36 +233,104 @@ return ( <main className="auth-page">
 
   <div className="auth-container">
 
-    {/* ==============================
-        HEADER
-    ============================== */}
+    {welcome ? (
+      <>
+        {/* ==============================
+            WELCOME / WHATSAPP
+        ============================== */}
 
-    <div className="auth-header">
+        <div className="auth-header">
 
-      <span className="auth-label">
-        ADVIXIO
-      </span>
+          <span className="auth-label">
+            ADVIXIO360
+          </span>
 
-      <h1>
-        Create Account
-      </h1>
+          <h1>
+            Welcome to Advixio360!
+          </h1>
 
-      <p>
-        Create your Advixio account and
-        start connecting with businesses.
-      </p>
+          <p>
+            Thank you for registering with us. Your account is ready.
+          </p>
 
-    </div>
+        </div>
+
+        <div className="auth-form">
+          <div
+            className="auth-success"
+            role="status"
+          >
+            Send yourself a quick WhatsApp welcome note, or continue straight to Advixio360.
+          </div>
+
+          <a
+            href={buildWhatsAppWelcomeUrl(
+              welcome.phone,
+              welcome.name
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="auth-submit-button"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginTop: 14,
+              background: "#25D366",
+              textDecoration: "none",
+              color: "#FFFFFF",
+            }}
+          >
+            Send WhatsApp welcome
+          </a>
+
+          <Link
+            href="/"
+            className="auth-submit-button"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginTop: 12,
+              textDecoration: "none",
+            }}
+          >
+            Continue to Advixio360
+          </Link>
+        </div>
+      </>
+    ) : (
+      <>
+        {/* ==============================
+            HEADER
+        ============================== */}
+
+        <div className="auth-header">
+
+          <span className="auth-label">
+            ADVIXIO
+          </span>
+
+          <h1>
+            Create Account
+          </h1>
+
+          <p>
+            Create your Advixio account and
+            start connecting with businesses.
+          </p>
+
+        </div>
 
 
-    {/* ==============================
-        FORM
-    ============================== */}
+        {/* ==============================
+            FORM
+        ============================== */}
 
-    <form
-      className="auth-form"
-      onSubmit={handleSubmit}
-    >
+        <form
+          className="auth-form"
+          onSubmit={handleSubmit}
+        >
 
       {/* ERROR */}
 
@@ -261,18 +340,6 @@ return ( <main className="auth-page">
           role="alert"
         >
           {error}
-        </div>
-      )}
-
-
-      {/* SUCCESS */}
-
-      {success && (
-        <div
-          className="auth-success"
-          role="status"
-        >
-          {success}
         </div>
       )}
 
@@ -323,12 +390,12 @@ return ( <main className="auth-page">
       </div>
 
 
-      {/* PHONE */}
+      {/* MOBILE */}
 
       <div className="auth-field">
 
         <label htmlFor="phone">
-          Phone Number
+          Mobile Number *
         </label>
 
         <input
@@ -337,9 +404,10 @@ return ( <main className="auth-page">
           type="tel"
           value={form.phone}
           onChange={handleChange}
-          placeholder="Enter phone number"
+          placeholder="Enter your mobile number"
           autoComplete="tel"
           disabled={loading}
+          required
         />
 
       </div>
@@ -491,17 +559,19 @@ return ( <main className="auth-page">
         LOGIN LINK
     ============================== */}
 
-    <div className="auth-footer">
+        <div className="auth-footer">
 
-      <span>
-        Already have an account?
-      </span>
+          <span>
+            Already have an account?
+          </span>
 
-      <Link href="/login">
-        Login
-      </Link>
+          <Link href="/login">
+            Login
+          </Link>
 
-    </div>
+        </div>
+      </>
+    )}
 
   </div>
 

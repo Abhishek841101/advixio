@@ -73,6 +73,7 @@ type ProfileFieldProps = {
   multiline?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
+  required?: boolean;
   editing: ProfileSection | null;
   form: Profile;
   onChange: (field: keyof Profile, value: string) => void;
@@ -87,6 +88,7 @@ function ProfileField({
   multiline = false,
   disabled = false,
   fullWidth = false,
+  required = false,
   editing,
   form,
   onChange,
@@ -113,6 +115,7 @@ function ProfileField({
             onChange={(e) => onChange(field, e.target.value)}
             placeholder={placeholder || `Enter ${label.toLowerCase()}`}
             maxLength={field === "name" ? 100 : undefined}
+            required={required}
           />
         )
       ) : (
@@ -263,6 +266,7 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadProfile();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -310,6 +314,21 @@ export default function ProfilePage() {
       fields[editing].forEach((field) => {
         payload[field] = String(form[field] ?? "").trim();
       });
+
+      if (editing === "personal") {
+        const phoneDigits = payload.phone.replace(/\D/g, "");
+
+        if (
+          !payload.phone ||
+          !/^[0-9+\-\s()]{10,20}$/.test(payload.phone) ||
+          phoneDigits.length < 10 ||
+          phoneDigits.length > 15
+        ) {
+          throw new Error(
+            "Please enter a valid mobile number (10-15 digits)."
+          );
+        }
+      }
 
       const formData = new FormData();
       Object.entries(payload).forEach(([key, value]) => {
@@ -658,13 +677,14 @@ export default function ProfilePage() {
   onChange={updateField}
 />
                 <ProfileField
-                  label="Phone Number"
+                  label="Mobile Number *"
                   value={profile.phone}
                   field="phone"
-                  placeholder="Enter your phone number"
+                  placeholder="Enter your mobile number"
                   editing={editing}
                   form={form}
                   onChange={updateField}
+                  required
                 />
               </div>
               <p className="sd-inline-help">
