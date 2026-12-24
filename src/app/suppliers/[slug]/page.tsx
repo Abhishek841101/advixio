@@ -17,7 +17,6 @@ type Supplier = {
   city?: string;
   state?: string;
   profileImage?: string;
-  createdAt?: string;
 };
 
 type Product = {
@@ -357,7 +356,7 @@ export default async function SupplierProfilePage({ params }: Props) {
                     </div>
                   </div>
 
-                  <div className="mt-8 grid grid-cols-2 gap-3 border-t border-[#BFDBFE] pt-5 sm:grid-cols-3">
+                  <div className="mt-8 grid grid-cols-2 gap-3 border-t border-[#BFDBFE] pt-5">
                     <div className="rounded-2xl bg-white/90 p-4 ring-1 ring-[#BFDBFE]">
                       <p className="text-xs font-semibold text-[#3B82F6]">
                         Products listed
@@ -373,20 +372,6 @@ export default async function SupplierProfilePage({ params }: Props) {
                       </p>
                       <p className="mt-1 line-clamp-2 text-base font-bold text-[#172554]">
                         {location || "Not provided"}
-                      </p>
-                    </div>
-
-                    <div className="col-span-2 rounded-2xl bg-white/90 p-4 ring-1 ring-[#BFDBFE] sm:col-span-1">
-                      <p className="text-xs font-semibold text-[#3B82F6]">
-                        Member since
-                      </p>
-                      <p className="mt-1 text-base font-bold text-[#172554]">
-                        {supplier.createdAt
-                          ? new Date(supplier.createdAt).toLocaleDateString(
-                              "en-IN",
-                              { month: "short", year: "numeric" }
-                            )
-                          : "Advixio supplier"}
                       </p>
                     </div>
                   </div>
@@ -652,17 +637,6 @@ export default async function SupplierProfilePage({ params }: Props) {
                   <InfoRow label="Contact person" value={supplier.name} />
                   <InfoRow label="City" value={supplier.city || ""} />
                   <InfoRow label="State" value={supplier.state || ""} />
-
-                  <InfoRow
-                    label="Member since"
-                    value={
-                      supplier.createdAt
-                        ? new Date(supplier.createdAt).toLocaleDateString(
-                            "en-IN"
-                          )
-                        : ""
-                    }
-                  />
                 </div>
               </section>
             </div>

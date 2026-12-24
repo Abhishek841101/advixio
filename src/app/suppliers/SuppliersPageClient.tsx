@@ -23,7 +23,6 @@ type Supplier = {
   city?: string;
   state?: string;
   productCount?: number;
-  createdAt?: string;
 };
 
 type ApiResponse = {
