@@ -62,7 +62,7 @@ export default function AdminBlogsPage() {
         cache: "no-store",
       });
 
-      if (authResponse.status === 401 || authResponse.status === 403) {
+      if (authResponse.status === 401) {
         logout();
         return;
       }

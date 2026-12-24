@@ -189,9 +189,7 @@ export default function EditCategoryPage() {
 
       if (
         categoryResponse.status === 401 ||
-        categoryResponse.status === 403 ||
-        categoriesResponse.status === 401 ||
-        categoriesResponse.status === 403
+        categoriesResponse.status === 401
       ) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
@@ -495,7 +493,7 @@ export default function EditCategoryPage() {
 
       const result = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
         router.replace("/login");

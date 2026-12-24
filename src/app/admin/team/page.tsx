@@ -93,7 +93,7 @@ export default function AdminTeamPage() {
     try {
       const res = await fetch(`${API_URL}/admin/team`, { headers: { Authorization: `Bearer ${t}` }, cache: "no-store" });
       const json = await res.json();
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401) {
         setAccessDenied(true);
         setError(json.message || "Only superadmin can manage the CRM team.");
         return;

@@ -13,6 +13,7 @@ type ShellUser = {
   companyName?: string;
   profileImage?: string;
   email?: string;
+  crmAccess?: boolean;
 };
 
 function isActivePath(pathname: string, href: string) {
@@ -31,6 +32,7 @@ export default function DashboardLayout({
   const [user, setUser] = useState<ShellUser | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSidebarOpen(false);
   }, [pathname]);
 
@@ -38,6 +40,7 @@ export default function DashboardLayout({
     const stored = localStorage.getItem("advixio_user");
     if (stored) {
       try {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setUser(JSON.parse(stored));
       } catch {
         // ignore
@@ -103,11 +106,15 @@ export default function DashboardLayout({
     {
       title: "TOOLS",
       items: [
-        {
-          href: "/admin/leads",
-          label: "Leads",
-          icon: "\u25C8",
-        },
+        ...(user?.crmAccess
+          ? [
+              {
+                href: "/admin/leads",
+                label: "Leads",
+                icon: "\u25C8",
+              },
+            ]
+          : []),
         {
           href: "/dashboard/requirements",
           label: "My Requirements",

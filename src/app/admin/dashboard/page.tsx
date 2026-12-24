@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AccessDenied from "@/components/admin/AccessDenied";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -107,6 +108,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [productsLoading, setProductsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [accessDenied, setAccessDenied] = useState("");
 
   const [crmLoading, setCrmLoading] = useState(false);
   const [leadStats, setLeadStats] = useState<CrmStats>(emptyCrmStats);
@@ -164,12 +166,24 @@ export default function AdminDashboard() {
           cache: "no-store",
         });
 
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
           logout();
           return;
         }
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
+
+        if (response.status === 403) {
+          setAccessDenied(
+            result?.message ||
+              "CRM access requires a listed product or the appropriate role."
+          );
+          return;
+        }
+
+        if (!result) {
+          throw new Error("Admin verification failed");
+        }
 
         if (!response.ok || !result.success) {
           throw new Error(result.message || "Admin verification failed");
@@ -457,6 +471,10 @@ export default function AdminDashboard() {
         </div>
       </div>
     );
+  }
+
+  if (accessDenied) {
+    return <AccessDenied message={accessDenied} />;
   }
 
   return (

@@ -59,7 +59,7 @@ async function fetchSettings(token: string): Promise<FetchSettingsResult> {
       cache: "no-store",
     });
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       return { status: "unauthorized" };
     }
 
@@ -207,7 +207,7 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({ whatsappNumber, callNumber }),
       });
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         clearAdminSession();
         router.replace("/login");
         return;

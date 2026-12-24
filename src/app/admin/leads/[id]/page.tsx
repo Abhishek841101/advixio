@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import AccessDenied from "@/components/admin/AccessDenied";
 import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import {
   getFollowUpBadge,
@@ -137,6 +138,7 @@ export default function AdminLeadDetailPage() {
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [accessDenied, setAccessDenied] = useState("");
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -197,6 +199,16 @@ export default function AdminLeadDetailPage() {
           localStorage.removeItem("advixio_admin_token");
           localStorage.removeItem("advixio_admin");
           router.replace("/login");
+          return;
+        }
+
+        if (meRes.status === 403 || leadRes.status === 403) {
+          const deniedJson = await leadRes.json().catch(() => null);
+          setAccessDenied(
+            deniedJson?.message ||
+              "CRM access requires a listed product or the appropriate role."
+          );
+          setLoading(false);
           return;
         }
 
@@ -439,6 +451,10 @@ export default function AdminLeadDetailPage() {
         city: lead.city,
       })
     : "";
+
+  if (accessDenied) {
+    return <AccessDenied message={accessDenied} />;
+  }
 
   return (
     <main className="min-h-screen bg-[#F4F6FB] text-slate-800">

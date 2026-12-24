@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AccessDenied from "@/components/admin/AccessDenied";
 import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
@@ -190,6 +191,7 @@ export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [accessDenied, setAccessDenied] = useState("");
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -303,10 +305,24 @@ export default function AdminLeadsPage() {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      const json = await res.json();
-      if (res.ok && json.success) {
+      const json = await res.json().catch(() => null);
+      if (res.status === 401) {
+        localStorage.removeItem("advixio_admin_token");
+        localStorage.removeItem("advixio_admin");
+        router.replace("/login");
+        return null;
+      }
+      if (res.status === 403) {
+        setAccessDenied(
+          json?.message ||
+            "CRM access requires a listed product or the appropriate role."
+        );
+        return null;
+      }
+      if (res.ok && json?.success) {
         const currentAdmin = json.admin || null;
         setAdmin(currentAdmin);
+        setAccessDenied("");
         return currentAdmin;
       }
     } catch {}
@@ -368,7 +384,7 @@ export default function AdminLeadsPage() {
         cache: "no-store",
       });
 
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         localStorage.removeItem("advixio_admin_token");
         localStorage.removeItem("advixio_admin");
         router.replace("/login");
@@ -376,10 +392,18 @@ export default function AdminLeadsPage() {
       }
 
       const result = await response.json();
+      if (response.status === 403) {
+        setAccessDenied(
+          result?.message ||
+            "CRM access requires a listed product or the appropriate role."
+        );
+        return;
+      }
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Unable to load leads.");
       }
 
+      setAccessDenied("");
       setLeads(Array.isArray(result.data) ? result.data : []);
       if (result.pagination) setPagination({ ...initialPagination, ...result.pagination });
       if (result.stats) {
@@ -404,6 +428,10 @@ export default function AdminLeadsPage() {
       void (async () => {
         const currentAdmin = await loadMe();
         if (cancelled) return;
+        if (!currentAdmin) {
+          setLoading(false);
+          return;
+        }
 
         // Employee/supplier lists: superadmin needs both; supplier needs employees for
         // employee filtering (backend scopes to their salespersons).
@@ -735,6 +763,10 @@ export default function AdminLeadsPage() {
     amber: { bg: "bg-amber-50", text: "text-amber-600", line: "bg-amber-500", ring: "ring-amber-100", soft: "from-amber-500/10 to-transparent" },
     emerald: { bg: "bg-emerald-50", text: "text-emerald-600", line: "bg-emerald-500", ring: "ring-emerald-100", soft: "from-emerald-500/10 to-transparent" },
   };
+
+  if (accessDenied) {
+    return <AccessDenied message={accessDenied} />;
+  }
 
   return (
     <main className="min-h-screen bg-[#F6F8FC] text-slate-800">

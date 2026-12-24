@@ -107,7 +107,7 @@ export default function EditCategoryPage() {
       const token = (localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token"));
 
       if (!token) {
-        router.push("/admin/login");
+        router.replace("/login");
         return;
       }
 
@@ -216,7 +216,7 @@ export default function EditCategoryPage() {
       const token = (localStorage.getItem("advixio_admin_token") || localStorage.getItem("advixio_token"));
 
       if (!token) {
-        router.push("/admin/login");
+        router.replace("/login");
         return;
       }
 
