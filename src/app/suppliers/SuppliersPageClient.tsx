@@ -20,8 +20,6 @@ type Supplier = {
   name: string;
   companyName?: string;
   profileImage?: string;
-  email?: string;
-  phone?: string;
   city?: string;
   state?: string;
   productCount?: number;
@@ -757,33 +755,21 @@ export default function SuppliersPageClient() {
                         </div>
                       </div>
 
-                      {supplier.email && (
-                        <div className="flex min-w-0 items-start gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500 transition group-hover:bg-indigo-50 group-hover:text-indigo-600">
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.7"
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            >
-                              <rect x="3" y="5" width="18" height="14" rx="2" />
-                              <path d="m3 7 9 6 9-6" />
-                            </svg>
-                          </div>
-
-                          <div className="min-w-0 flex-1 pt-0.5">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">
-                              Email address
-                            </p>
-
-                            <p className="mt-1 break-all text-sm font-medium text-slate-700">
-                              {supplier.email}
-                            </p>
-                          </div>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500 transition group-hover:bg-indigo-50 group-hover:text-indigo-600">
+                          <PackageIcon />
                         </div>
-                      )}
+
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">
+                            Contact
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-slate-700">
+                            Send enquiry via product page
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4 transition group-hover:bg-indigo-50/60">

@@ -14,8 +14,6 @@ type Supplier = {
   _id: string;
   name: string;
   companyName?: string;
-  email?: string;
-  phone?: string;
   city?: string;
   state?: string;
   profileImage?: string;
@@ -342,31 +340,19 @@ export default async function SupplierProfilePage({ params }: Props) {
                       )}
 
                       <div className="mt-6 flex flex-wrap gap-3">
-                        {supplier.email && (
-                          <a
-                            href={`mailto:${supplier.email}`}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:shadow-xl"
-                          >
-                            <span>✉</span> Contact Supplier{" "}
-                            <span aria-hidden="true">↗</span>
-                          </a>
-                        )}
-
-                        {supplier.phone && (
-                          <a
-                            href={`tel:${supplier.phone}`}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BFDBFE] bg-white px-5 py-3 text-sm font-bold text-[#1E3A8A] transition hover:border-[#93C5FD] hover:bg-[#FFFFFF]"
-                          >
-                            <span>☎</span> Call Supplier
-                          </a>
-                        )}
-
                         <a
                           href="#products"
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-3 text-sm font-bold text-[#2563EB] transition hover:bg-white"
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:shadow-xl"
                         >
-                          Explore products ↓
+                          Explore products <span aria-hidden="true">↓</span>
                         </a>
+
+                        <Link
+                          href="/products"
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BFDBFE] bg-white px-5 py-3 text-sm font-bold text-[#1E3A8A] transition hover:border-[#93C5FD] hover:bg-[#FFFFFF]"
+                        >
+                          Browse marketplace
+                        </Link>
                       </div>
                     </div>
                   </div>
@@ -476,37 +462,20 @@ export default async function SupplierProfilePage({ params }: Props) {
                 </div>
 
                 <div className="space-y-3">
-                  {supplier.email ? (
-                    <a
-                      href={`mailto:${supplier.email}`}
-                      className="flex w-full items-center justify-between rounded-xl bg-[#2563EB] px-4 py-3.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
-                    >
-                      <span>Email supplier</span>
-                      <span>↗</span>
-                    </a>
-                  ) : (
-                    <div className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#3B82F6]">
-                      Email not provided
-                    </div>
-                  )}
-
-                  {supplier.phone ? (
-                    <a
-                      href={`tel:${supplier.phone}`}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#BFDBFE] px-4 py-3.5 text-sm font-bold text-[#1E3A8A] transition hover:bg-[#FFFFFF]"
-                    >
-                      <span>Call supplier</span>
-                      <span>☎</span>
-                    </a>
-                  ) : (
-                    <div className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#3B82F6]">
-                      Phone not provided
-                    </div>
-                  )}
+                  <p className="text-sm leading-6 text-[#2563EB]">
+                    Contact details are private. Open a product and send your requirement to connect with this supplier.
+                  </p>
+                  <a
+                    href="#products"
+                    className="flex w-full items-center justify-between rounded-xl bg-[#2563EB] px-4 py-3.5 text-sm font-bold text-white transition hover:bg-[#1D4ED8]"
+                  >
+                    <span>Browse products</span>
+                    <span>→</span>
+                  </a>
                 </div>
 
                 <p className="mt-4 text-center text-[11px] leading-5 text-[#3B82F6]">
-                  Confirm price, minimum order quantity and delivery terms directly before placing an order.
+                  Confirm price, minimum order quantity and delivery terms before placing an order.
                 </p>
               </aside>
             </div>
@@ -673,7 +642,7 @@ export default async function SupplierProfilePage({ params }: Props) {
                       Supplier information
                     </h2>
                     <p className="mt-1 text-sm text-[#2563EB]">
-                      Contact and location details available on this profile.
+                      Business and location details for this supplier.
                     </p>
                   </div>
                 </div>
@@ -681,8 +650,6 @@ export default async function SupplierProfilePage({ params }: Props) {
                 <div className="overflow-hidden rounded-2xl border border-[#BFDBFE]">
                   <InfoRow label="Company name" value={companyName} />
                   <InfoRow label="Contact person" value={supplier.name} />
-                  <InfoRow label="Email address" value={supplier.email || ""} />
-                  <InfoRow label="Phone number" value={supplier.phone || ""} />
                   <InfoRow label="City" value={supplier.city || ""} />
                   <InfoRow label="State" value={supplier.state || ""} />
 
@@ -761,28 +728,22 @@ export default async function SupplierProfilePage({ params }: Props) {
               </div>
 
               <div className="overflow-hidden rounded-[22px] bg-gradient-to-br from-[#1D4ED8] via-[#2563EB] to-[#60A5FA] p-5 text-white shadow-xl shadow-violet-200">
-                <div className="text-2xl">✉</div>
+                <div className="text-2xl">📦</div>
 
                 <h3 className="mt-3 text-lg font-extrabold">
                   Have a requirement?
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-white/80">
-                  Contact the supplier to discuss product specifications, pricing and availability.
+                  Browse this supplier&apos;s products and send your requirement to get pricing and details.
                 </p>
 
-                {supplier.email ? (
-                  <a
-                    href={`mailto:${supplier.email}`}
-                    className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#2563EB] transition hover:bg-[#FFEDD5]"
-                  >
-                    Contact supplier →
-                  </a>
-                ) : (
-                  <p className="mt-4 rounded-xl bg-white/10 px-3 py-3 text-sm text-white/80">
-                    Supplier email is not available.
-                  </p>
-                )}
+                <a
+                  href="#products"
+                  className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#2563EB] transition hover:bg-[#FFEDD5]"
+                >
+                  View products →
+                </a>
               </div>
 
               <div className="rounded-[22px] border border-[#BFDBFE] bg-white p-5">
