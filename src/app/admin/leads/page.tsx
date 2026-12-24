@@ -980,7 +980,7 @@ export default function AdminLeadsPage() {
                   Choose a supplier first. Leads are split equally among that supplier&apos;s active sales people and duplicate mobile numbers are skipped.
                 </p>
                 <p className="mt-2 text-[11px] font-medium text-slate-400">
-                  Columns: Buyer Name, Mobile Number, City, Product Name, Quantity, Budget, Requirement / Notes (City and Product Name are optional)
+                  Columns: Buyer Name, Mobile Number, City, Product Name, Quantity, Budget, Requirement / Notes (City and Product Name are optional). Meta Ads exports are also accepted: first_name (+ last_name), phone_number, city, which_equipment_are_you_interested_in?, what_is_your_approximate_project_budget? — other Meta columns are ignored.
                 </p>
               </div>
               <button
@@ -1013,11 +1013,11 @@ export default function AdminLeadsPage() {
               </label>
 
               <label className="flex-1 text-xs font-bold uppercase tracking-wider text-slate-400">
-                Excel File (.xlsx / .xls)
+                Excel / CSV File (.xlsx / .xls / .csv)
                 <input
                   key={fileKey}
                   type="file"
-                  accept=".xlsx,.xls"
+                  accept=".xlsx,.xls,.csv"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-400 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-xs file:font-bold file:text-white"
                 />
