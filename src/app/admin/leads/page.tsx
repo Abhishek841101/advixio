@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AccessDenied from "@/components/admin/AccessDenied";
-import { buildBuyerWhatsAppMessage } from "@/lib/contact";
 import { gzipFileForUpload } from "@/lib/fileCompression";
 import {
   followUpFilterOptions,
@@ -16,26 +15,22 @@ import {
 } from "@/lib/leadPlan";
 import {
   BadgeIndianRupee,
+  Building2,
   CalendarClock,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDot,
-  ClipboardList,
+  Eye,
+  FileText,
   Filter,
   Flame,
   Layers,
-  MessageCircle,
-  Pencil,
-  Phone,
+  PhoneMissed,
   Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
-  Sparkles,
-  Trash2,
-  TrendingUp,
   UserPlus,
   X,
 } from "lucide-react";
@@ -124,7 +119,15 @@ type Pagination = {
   hasPrevPage?: boolean;
 };
 
-type Stats = { total: number; new: number; interest: number; paymentDone: number };
+type Stats = {
+  total: number;
+  new: number;
+  cnr: number;
+  callback: number;
+  detailsShared: number;
+  officeVisit: number;
+  paymentDone: number;
+};
 type StatusFilter = "all" | LeadStatus;
 type PriorityFilter = "all" | LeadPriority;
 
@@ -141,7 +144,15 @@ type EditForm = {
   assignedTo: string;
 };
 
-const initialStats: Stats = { total: 0, new: 0, interest: 0, paymentDone: 0 };
+const initialStats: Stats = {
+  total: 0,
+  new: 0,
+  cnr: 0,
+  callback: 0,
+  detailsShared: 0,
+  officeVisit: 0,
+  paymentDone: 0,
+};
 const initialPagination: Pagination = { total: 0, page: 1, limit: 20, totalPages: 1 };
 
 const statusOptions: { value: LeadStatus; label: string }[] = [
@@ -410,7 +421,10 @@ export default function AdminLeadsPage() {
         setStats({
           total: Number(result.stats.total) || 0,
           new: Number(result.stats.new) || 0,
-          interest: Number(result.stats.interest) || 0,
+          cnr: Number(result.stats.cnr) || 0,
+          callback: Number(result.stats.callback) || 0,
+          detailsShared: Number(result.stats.detailsShared) || 0,
+          officeVisit: Number(result.stats.officeVisit) || 0,
           paymentDone: Number(result.stats.paymentDone) || 0,
         });
       }
@@ -725,35 +739,15 @@ export default function AdminLeadsPage() {
     setPage(1);
   };
 
-  const formatDate = (date?: string) => {
-    if (!date) return "Date unavailable";
-    const parsed = new Date(date);
-    if (Number.isNaN(parsed.getTime())) return "Date unavailable";
-    return parsed.toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
 
-  const whatsappHref = (lead: Lead) => {
-    const digits = lead.buyerPhone.replace(/\D/g, "");
-    const number = digits.length === 10 ? `91${digits}` : digits;
-    const message = buildBuyerWhatsAppMessage({
-      buyerName: lead.buyerName,
-      supplierName: supplierLabel(lead.supplier) || supplierLabel(admin?.supplier),
-      productName: lead.productName,
-      city: lead.city,
-    });
-    return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
-  };
 
   const statCards = [
     { title: "Total Leads", value: stats.total, icon: Layers, color: "indigo", note: "All leads in your scope" },
-    { title: "New Leads", value: stats.new, icon: UserPlus, color: "blue", note: "Need first follow-up" },
-    { title: "Interest", value: stats.interest, icon: TrendingUp, color: "amber", note: "Showing buying intent" },
+    { title: "New", value: stats.new, icon: UserPlus, color: "blue", note: "Need first follow-up" },
+    { title: "CNR", value: stats.cnr, icon: PhoneMissed, color: "amber", note: "Could not reach" },
+    { title: "Callback", value: stats.callback, icon: CalendarClock, color: "violet", note: "Follow-up scheduled" },
+    { title: "Detail Shared", value: stats.detailsShared, icon: FileText, color: "sky", note: "Details shared with buyer" },
+    { title: "Office Visit", value: stats.officeVisit, icon: Building2, color: "orange", note: "Office visit planned/done" },
     { title: "Payment Done", value: stats.paymentDone, icon: BadgeIndianRupee, color: "emerald", note: "Successfully closed" },
   ];
 
@@ -761,6 +755,9 @@ export default function AdminLeadsPage() {
     indigo: { bg: "bg-indigo-50", text: "text-indigo-600", line: "bg-indigo-500", ring: "ring-indigo-100", soft: "from-indigo-500/10 to-transparent" },
     blue: { bg: "bg-blue-50", text: "text-blue-600", line: "bg-blue-500", ring: "ring-blue-100", soft: "from-blue-500/10 to-transparent" },
     amber: { bg: "bg-amber-50", text: "text-amber-600", line: "bg-amber-500", ring: "ring-amber-100", soft: "from-amber-500/10 to-transparent" },
+    violet: { bg: "bg-violet-50", text: "text-violet-600", line: "bg-violet-500", ring: "ring-violet-100", soft: "from-violet-500/10 to-transparent" },
+    sky: { bg: "bg-sky-50", text: "text-sky-600", line: "bg-sky-500", ring: "ring-sky-100", soft: "from-sky-500/10 to-transparent" },
+    orange: { bg: "bg-orange-50", text: "text-orange-600", line: "bg-orange-500", ring: "ring-orange-100", soft: "from-orange-500/10 to-transparent" },
     emerald: { bg: "bg-emerald-50", text: "text-emerald-600", line: "bg-emerald-500", ring: "ring-emerald-100", soft: "from-emerald-500/10 to-transparent" },
   };
 
@@ -814,12 +811,14 @@ export default function AdminLeadsPage() {
                   Team
                 </Link>
               )}
-              <Link
-                href="/admin/change-password"
-                className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
-              >
-                Change Password
-              </Link>
+              {canAssign && (
+                <Link
+                  href="/admin/change-password"
+                  className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                >
+                  Change Password
+                </Link>
+              )}
               {canAssign && (
                 <button
                   onClick={() => setShowCreate((value) => !value)}
@@ -1077,36 +1076,36 @@ export default function AdminLeadsPage() {
           </section>
         )}
 
-        <section className="mb-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          {statCards.map((card) => {
-            const color = colorClasses[card.color as keyof typeof colorClasses];
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.title}
-                className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_35px_-22px_rgba(15,23,42,0.35)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.3)] sm:p-5"
-              >
-                <div className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-br ${color.soft}`} />
-                <div className="relative flex items-start justify-between gap-3 sm:gap-4">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 sm:text-[11px] sm:tracking-[0.16em]">{card.title}</p>
-                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:mt-3 sm:text-4xl">
-                      {card.value.toLocaleString("en-IN")}
-                    </p>
-                    <p className="mt-2 text-[11px] font-medium leading-4 text-slate-500 sm:text-xs">{card.note}</p>
-                  </div>
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${color.soft} ${color.text} ring-1 ring-inset ${color.ring} shadow-sm sm:h-12 sm:w-12`}>
-                    <Icon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" strokeWidth={2.2} />
+        <section className="mb-7 overflow-x-auto pb-1">
+          <div className="grid min-w-[980px] grid-cols-7 gap-2">
+            {statCards.map((card) => {
+              const color = colorClasses[card.color as keyof typeof colorClasses];
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.title}
+                  className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm"
+                >
+                  <div className={`pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-br ${color.soft}`} />
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                        {card.title}
+                      </p>
+                      <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">
+                        {card.value.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${color.soft} ${color.text} ring-1 ring-inset ${color.ring}`}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={2.2} />
+                    </div>
                   </div>
                 </div>
-                <div className="relative mt-3 flex items-center gap-2 sm:mt-4">
-                  <span className={`h-1.5 w-8 rounded-full ${color.line} sm:w-10`} />
-                  <Sparkles size={11} className="text-slate-400" />
-                  <span className="text-[11px] font-semibold text-slate-400">Live</span>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </section>
 
         <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_16px_50px_-24px_rgba(15,23,42,0.28)]">
@@ -1128,7 +1127,6 @@ export default function AdminLeadsPage() {
                   {pagination.total.toLocaleString("en-IN")} records
                 </span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
-                  <Sparkles size={13} />
                   Premium CRM
                 </span>
               </div>
@@ -1210,39 +1208,42 @@ export default function AdminLeadsPage() {
 
                 {(admin?.role === "superadmin" || admin?.role === "supplier") && (
                   <div className="mt-4 border-t border-slate-100 pt-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Filter by employee</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {admin?.role === "supplier"
-                            ? "See leads assigned to a specific salesperson."
-                            : "See leads assigned to a specific salesperson/employee."}
-                        </p>
-                      </div>
-                      <div className="w-full sm:w-72">
-                        <label className="sr-only" htmlFor="assignee-filter">Assigned employee</label>
-                        <div className="relative">
-                          <UserPlus size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                          <select
-                            id="assignee-filter"
-                            value={assigneeFilter}
-                            onChange={(e) => {
-                              setAssigneeFilter(e.target.value);
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Filter by employee</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {admin?.role === "supplier"
+                          ? "See leads assigned to a specific salesperson."
+                          : "See leads assigned to a specific salesperson/employee."}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {[
+                        { value: "all", label: "All employees" },
+                        { value: "unassigned", label: "Unassigned" },
+                        ...employeeFilterOptions().map((member) => ({
+                          value: member.id,
+                          label: member.name,
+                        })),
+                      ].map((option) => {
+                        const active = assigneeFilter === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setAssigneeFilter(option.value);
                               setPage(1);
                             }}
-                            className="w-full appearance-none rounded-2xl border border-slate-200 bg-white py-3 pl-9 pr-10 text-sm font-semibold text-slate-700 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                            className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
+                              active
+                                ? "border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-200"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                            }`}
                           >
-                            <option value="all">All employees</option>
-                            <option value="unassigned">Unassigned</option>
-                            {employeeFilterOptions().map((member) => (
-                              <option key={member.id} value={member.id}>
-                                {member.name}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        </div>
-                      </div>
+                            <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-white" : "bg-slate-300 group-hover:bg-indigo-500"}`} />
+                            {option.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1315,20 +1316,19 @@ export default function AdminLeadsPage() {
           )}
 
           {loading ? (
-            <div className="space-y-4 p-5 sm:p-7">
-              {[1, 2, 3].map((item) => (
-                <div key={item} className="h-44 animate-pulse rounded-3xl border border-slate-100 bg-gradient-to-r from-slate-50 via-white to-slate-50" />
-              ))}
+            <div className="space-y-3 p-6">
+              <div className="h-14 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-14 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-14 animate-pulse rounded-2xl bg-slate-100" />
             </div>
           ) : leads.length === 0 ? (
-            <div className="px-4 py-16 text-center sm:py-20">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 ring-1 ring-indigo-100">
-                <ClipboardList size={28} />
+            <div className="px-6 py-16 text-center sm:px-10">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-100 text-slate-400">
+                <Layers size={28} />
               </div>
-              <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Pipeline Clear</p>
-              <h3 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900">No leads found</h3>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                Add a lead manually or adjust your filters to see more results.
+              <p className="text-base font-extrabold text-slate-800">No leads found</p>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                Try a different filter, clear your search, or create a new lead.
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 {canAssign && (
@@ -1352,197 +1352,46 @@ export default function AdminLeadsPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2 p-2 sm:gap-4 sm:p-5 lg:grid-cols-2">
-              {leads.map((lead) => {
-                const currentStatus = statusConfig[lead.status] || statusConfig.new;
-                const priorityBadge =
-                  canEditStatus && lead.priority ? priorityConfig[lead.priority] : null;
-                const followUpBadge = canEditStatus ? getFollowUpBadge(lead.followUpAt) : null;
-                return (
-                  <article key={lead._id} className="min-w-0">
-                    <div className="group overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_-20px_rgba(15,23,42,0.18)] transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-[0_20px_45px_-24px_rgba(79,70,229,0.28)]">
-                      {/* Section 1: overview */}
-                      <div className="p-4 sm:p-5">
-                        <div className="flex items-start gap-3 sm:gap-4">
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-base font-extrabold text-white shadow-sm shadow-indigo-200 sm:h-12 sm:w-12">
-                            {lead.buyerName?.charAt(0)?.toUpperCase() || "L"}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
-                              {lead.buyerName || "-"}
-                            </h3>
-                            <div className="mt-1 flex flex-wrap items-center gap-2">
-                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${currentStatus.style}`}>
-                                <span className={`h-1.5 w-1.5 rounded-full ${currentStatus.dot}`} />
-                                {currentStatus.label}
-                              </span>
-                              {lead.supplier && (
-                                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-extrabold text-violet-700 ring-1 ring-violet-100">
-                                  {supplierNameOf(lead.supplier)}
-                                </span>
-                              )}
-                              {priorityBadge && (
-                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${priorityBadge.style}`}>
-                                  <span className={`h-1.5 w-1.5 rounded-full ${priorityBadge.dot}`} />
-                                  {priorityBadge.label}
-                                </span>
-                              )}
-                              {followUpBadge && (
-                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${followUpBadge.style}`}>
-                                  <CalendarClock size={11} />
-                                  {followUpBadge.label}
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:p-4">
-                              <div className="flex w-full items-center justify-between gap-3">
-                                <p className="text-xl font-extrabold tracking-tight text-amber-700 sm:text-2xl">
-                                  Budget: {lead.budget !== null && lead.budget !== undefined ? formatBudget(lead.budget) : "-"}
-                                </p>
-                                <p className="inline-flex items-center gap-1.5 text-right text-xs font-semibold text-slate-500 sm:text-sm sm:whitespace-nowrap">
-                                  <CalendarDays size={13} className="shrink-0 text-slate-400" />
-                                  <span>{formatDate(lead.createdAt)}</span>
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Section 2: buyer details (middle) */}
-                      <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
-                        <p className="mb-3 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                          <UserPlus size={13} className="text-indigo-500" />
-                          Buyer Details
-                        </p>
-                        <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Phone</p>
-                            {lead.buyerPhone ? (
-                              <a href={`tel:${lead.buyerPhone.replace(/[^\d+]/g, "")}`} className="mt-1 block break-all text-sm font-semibold text-indigo-700 hover:underline">
-                                {lead.buyerPhone}
-                              </a>
-                            ) : (
-                              <p className="mt-1 text-sm font-semibold text-slate-800">-</p>
-                            )}
-                          </div>
-                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">City</p>
-                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.city || "-"}</p>
-                          </div>
-                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Product</p>
-                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.productName || "-"}</p>
-                          </div>
-                          <div className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Quantity</p>
-                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">{lead.quantity || "-"}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Section 3: requirement + status/assigned */}
-                      <div className="border-t border-slate-100 p-4 sm:p-5">
-                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                          <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                            <ClipboardList size={13} className="text-indigo-500" />
-                            Requirement
-                          </p>
-                          <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                            {lead.message || "-"}
-                          </p>
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-3">
-                          <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                            <span className="inline-flex items-center gap-2"><CircleDot size={13} className="text-indigo-500" />Status</span>
-                            <select
-                              value={lead.status}
-                              disabled={!canEditStatus || updatingId === lead._id}
-                              onChange={(e) => void updateStatus(lead._id, e.target.value as LeadStatus)}
-                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
-                            >
-                              {statusOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-
-                          {canAssign ? (
-                            <label className="block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                              <span className="inline-flex items-center gap-2"><UserPlus size={13} className="text-indigo-500" />Assigned To</span>
-                              <select
-                                value={lead.assignedTo?._id || ""}
-                                disabled={assigningId === lead._id}
-                                onChange={(e) => void assignLead(lead._id, e.target.value)}
-                                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:opacity-60"
-                              >
-                                <option value="">Unassigned</option>
-                                {assignableTeam(lead.supplier).map((member) => (
-                                  <option key={member._id} value={member._id}>
-                                    {member.name} ({member.role})
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                          ) : (
-                            <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                              <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400"><UserPlus size={13} className="text-indigo-500" />Assigned To</p>
-                              <p className="mt-1.5 text-sm font-semibold text-slate-700">
-                                {lead.assignedTo?.name || "Unassigned"}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                          <a
-                            href={`tel:${lead.buyerPhone.replace(/[^\d+]/g, "")}`}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-600 hover:text-white sm:flex-none sm:text-sm"
-                          >
-                            <Phone size={16} /> Call
-                          </a>
-                          <a
-                            href={whatsappHref(lead)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-emerald-200 transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
-                          >
-                            <MessageCircle size={16} /> WhatsApp
-                          </a>
-                          {canAssign && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEdit(lead)}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-extrabold text-indigo-700 transition hover:bg-indigo-100 sm:flex-none sm:text-sm"
-                              >
-                                <Pencil size={15} /> Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void deleteLead(lead)}
-                                disabled={deletingId === lead._id}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60 sm:flex-none sm:text-sm"
-                              >
-                                <Trash2 size={15} /> {deletingId === lead._id ? "Deleting..." : "Delete"}
-                              </button>
-                            </>
-                          )}
+            <div className="overflow-x-auto">
+              <table className="min-w-full border-separate border-spacing-0">
+                <thead>
+                  <tr className="bg-slate-50/80 text-left">
+                    <th className="border-b border-slate-200 px-4 py-4 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-6">Name</th>
+                    <th className="border-b border-slate-200 px-4 py-4 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-6">Phone</th>
+                    <th className="border-b border-slate-200 px-4 py-4 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-6">Status</th>
+                    <th className="border-b border-slate-200 px-4 py-4 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-6">Assigned To</th>
+                    <th className="border-b border-slate-200 px-4 py-4 text-center text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-6">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leads.map((lead) => {
+                    const currentStatus = statusConfig[lead.status] || statusConfig.new;
+                    return (
+                      <tr key={lead._id} className="transition hover:bg-indigo-50/30">
+                        <td className="border-b border-slate-100 px-4 py-4 text-sm font-bold text-slate-900 sm:px-6">{lead.buyerName || "-"}</td>
+                        <td className="border-b border-slate-100 px-4 py-4 text-sm font-semibold text-slate-700 sm:px-6">{lead.buyerPhone || "-"}</td>
+                        <td className="border-b border-slate-100 px-4 py-4 sm:px-6">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ring-1 ${currentStatus.style}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${currentStatus.dot}`} />
+                            {currentStatus.label}
+                          </span>
+                        </td>
+                        <td className="border-b border-slate-100 px-4 py-4 text-sm font-semibold text-slate-700 sm:px-6">{lead.assignedTo?.name || "Unassigned"}</td>
+                        <td className="border-b border-slate-100 px-4 py-4 text-center sm:px-6">
                           <Link
                             href={`/admin/leads/${lead._id}`}
-                            className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold !text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-700 hover:!text-white sm:col-span-1 sm:ml-auto"
+                            aria-label={`View lead ${lead.buyerName || ""}`}
+                            title="View details"
+                            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 transition hover:bg-indigo-600 hover:text-white"
                           >
-                            Open Lead <ChevronRight size={15} />
+                            <Eye size={18} />
                           </Link>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
 

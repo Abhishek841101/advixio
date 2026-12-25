@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
@@ -31,8 +31,50 @@ export default function AdminChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPasswords, setShowPasswords] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    const token = getAdminToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    void (async () => {
+      try {
+        const res = await fetch(`${API_URL}/admin/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+
+        if (res.status === 401) {
+          clearSession();
+          router.replace("/login");
+          return;
+        }
+
+        const json = (await res.json().catch(() => null)) as
+          | { success?: boolean; admin?: { role?: string }; message?: string }
+          | null;
+
+        if (!res.ok || !json?.success) {
+          setError(json?.message || "Unable to verify account.");
+          return;
+        }
+
+        if (json.admin?.role !== "superadmin") {
+          router.replace("/admin/dashboard");
+          return;
+        }
+      } catch {
+        setError("Unable to verify account.");
+      } finally {
+        setCheckingRole(false);
+      }
+    })();
+  }, [router]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -151,7 +193,12 @@ export default function AdminChangePasswordPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {checkingRole ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+              Checking access...
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
             <Field label="Current Password">
               <input
                 type={showPasswords ? "text" : "password"}
@@ -219,7 +266,8 @@ export default function AdminChangePasswordPage() {
                 Cancel
               </Link>
             </div>
-          </form>
+            </form>
+          )}
         </section>
       </div>
     </main>
