@@ -80,13 +80,11 @@ export default function ProductCard({ product }) {
     product.category?.name ||
     "Industrial Product";
 
-  // Card view omits supplier phone; Call/WhatsApp use the default site number here.
-  // The product detail page resolves the supplier's real number.
-  const contact = getContactNumbers(product, null);
-  const callUrl = buildTelUrl(contact.call);
+  // Call/WhatsApp always use the Advixio360 contact number (+918530955850).
+  const contact = getContactNumbers();
+  const callUrl = buildTelUrl();
   const displayPhone = formatPhoneNumber(contact.call);
   const whatsappUrl = buildWhatsAppUrl({
-    number: contact.whatsapp,
     product,
     productUrl: buildProductUrl(slug),
   });

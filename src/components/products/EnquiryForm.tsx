@@ -245,10 +245,9 @@ export default function EnquiryForm({ slug }: Props) {
     .filter(Boolean)
     .join(", ");
 
-  const contact = getContactNumbers(product, null);
-  const callUrl = buildTelUrl(contact.call);
+  const contact = getContactNumbers();
+  const callUrl = buildTelUrl();
   const whatsAppUrl = buildWhatsAppUrl({
-    number: contact.whatsapp,
     product,
     productUrl: buildProductUrl(product.slug),
   });

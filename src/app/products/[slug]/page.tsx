@@ -998,7 +998,6 @@ import TrackedContactLink from "@/components/products/ProductContactActions";
 import {
   buildTelUrl,
   buildWhatsAppUrl,
-  DEFAULT_CONTACT,
   getContactNumbers,
 } from "@/lib/contact";
 
@@ -1076,14 +1075,6 @@ type SupplierProductsResponse = {
   };
 };
 
-type PublicSettingsResponse = {
-  success?: boolean;
-  data?: {
-    whatsappNumber?: string;
-    callNumber?: string;
-  } | null;
-};
-
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
 ).replace(/\/+$/, "");
@@ -1149,44 +1140,6 @@ async function getSupplierProducts(
   } catch (error) {
     console.error("Supplier products fetch error:", error);
     return [];
-  }
-}
-
-/* =====================================================
-   GET PUBLIC CONTACT SETTINGS
-===================================================== */
-
-async function getPublicSettings(): Promise<{
-  whatsappNumber: string;
-  callNumber: string;
-}> {
-  const defaults = {
-    whatsappNumber: DEFAULT_CONTACT,
-    callNumber: DEFAULT_CONTACT,
-  };
-
-  try {
-    const response = await fetch(`${API_URL}/settings/public`, {
-      next: { revalidate: 60 },
-    });
-
-    if (!response.ok) {
-      return defaults;
-    }
-
-    const result = (await response.json()) as PublicSettingsResponse;
-
-    if (!result.success || !result.data) {
-      return defaults;
-    }
-
-    return {
-      whatsappNumber: result.data.whatsappNumber || DEFAULT_CONTACT,
-      callNumber: result.data.callNumber || DEFAULT_CONTACT,
-    };
-  } catch (error) {
-    console.error("Public settings fetch error:", error);
-    return defaults;
   }
 }
 
@@ -1352,10 +1305,10 @@ export default async function ProductDetailPage({ params }: Props) {
   const supplierIdentifier =
     product.seller?.slug || product.seller?._id;
 
-  const [settings, supplierProducts] = await Promise.all([
-    getPublicSettings(),
-    getSupplierProducts(supplierIdentifier, product),
-  ]);
+  const supplierProducts = await getSupplierProducts(
+    supplierIdentifier,
+    product
+  );
 
   const specifications = Array.isArray(product.specifications)
     ? product.specifications.filter(
@@ -1381,13 +1334,12 @@ export default async function ProductDetailPage({ params }: Props) {
   const supplierLocation = getLocation(product);
   const supplierCompanySlug = makeSupplierSlug(product, supplierName);
 
-  const contact = getContactNumbers(product, settings);
-  const callUrl = buildTelUrl(contact.call);
+  const contact = getContactNumbers();
+  const callUrl = buildTelUrl();
   const contactProductUrl = `${SITE_URL}/products/${encodeURIComponent(
     product.slug
   )}`;
   const whatsappUrl = buildWhatsAppUrl({
-    number: contact.whatsapp,
     product,
     productUrl: contactProductUrl,
   });
@@ -1923,13 +1875,6 @@ export default async function ProductDetailPage({ params }: Props) {
               <p className="supplier-email">
                 <strong>Email:</strong>{" "}
                 {product.seller.email}
-              </p>
-            )}
-
-            {product.seller?.phone && (
-              <p className="supplier-phone">
-                <strong>Phone:</strong>{" "}
-                {product.seller.phone}
               </p>
             )}
 

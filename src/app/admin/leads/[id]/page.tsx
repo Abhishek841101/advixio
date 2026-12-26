@@ -571,21 +571,25 @@ export default function AdminLeadDetailPage() {
                   <Info label="Product / Service" value={lead.productName || "Not specified"} />
                   <Info label="Quantity" value={lead.quantity || "Not specified"} />
                   <Info label="Budget" value={formatBudget(lead.budget)} />
-                  <Info label="Created" value={fmt(lead.createdAt)} />
-                  <Info label="Last activity" value={fmt(lead.lastActivityAt)} />
-                  <Info
-                    label="Assigned to"
-                    value={
-                      lead.assignedTo?.name
-                        ? `${lead.assignedTo.name} (${lead.assignedTo.role || "admin"})`
-                        : "Unassigned"
-                    }
-                  />
-                  <Info label="Created by" value={lead.createdBy?.name || "Admin"} />
-                  <Info
-                    label="Assigned by"
-                    value={lead.assignedBy?.name || "—"}
-                  />
+                  {canAssign && (
+                    <>
+                      <Info label="Created" value={fmt(lead.createdAt)} />
+                      <Info label="Last activity" value={fmt(lead.lastActivityAt)} />
+                      <Info
+                        label="Assigned to"
+                        value={
+                          lead.assignedTo?.name
+                            ? `${lead.assignedTo.name} (${lead.assignedTo.role || "admin"})`
+                            : "Unassigned"
+                        }
+                      />
+                      <Info label="Created by" value={lead.createdBy?.name || "Admin"} />
+                      <Info
+                        label="Assigned by"
+                        value={lead.assignedBy?.name || "—"}
+                      />
+                    </>
+                  )}
                   {canEditStatus && (
                     <Info label="Priority" value={lead.priority ? priorityConfig[lead.priority].label : "Not set"} />
                   )}

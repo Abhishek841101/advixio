@@ -1,11 +1,8 @@
+// +91 is the Indian country code. Every public Call/WhatsApp CTA uses this number,
+// regardless of whether a supplier phone is available.
 export const DEFAULT_CONTACT = "918530955850";
 
 export type ContactSource = "supplier" | "default";
-
-export type ContactSettings = {
-  whatsappNumber?: string | null;
-  callNumber?: string | null;
-} | null | undefined;
 
 export type ContactProduct = {
   name?: string | null;
@@ -14,23 +11,6 @@ export type ContactProduct = {
   unit?: string | null;
   category?: {
     name?: string | null;
-  } | null;
-  seller?: {
-    phone?: string | null;
-    mobile?: string | null;
-    phoneNumber?: string | null;
-    contactNumber?: string | null;
-    contact?: {
-      phone?: string | null;
-      mobile?: string | null;
-    } | null;
-  } | null;
-  sellerPhone?: string | null;
-  supplierPhone?: string | null;
-  phone?: string | null;
-  supplier?: {
-    phone?: string | null;
-    mobile?: string | null;
   } | null;
 };
 
@@ -41,7 +21,6 @@ export type ContactNumbers = {
 };
 
 export type WhatsAppUrlOptions = {
-  number: string;
   product: ContactProduct;
   productUrl: string;
 };
@@ -78,69 +57,16 @@ export function normalizePhone(input: unknown): string {
   return value;
 }
 
-function firstValidPhone(values: Array<unknown>): string {
-  for (const value of values) {
-    const normalized = normalizePhone(value);
-
-    if (normalized) {
-      return normalized;
-    }
-  }
-
-  return "";
-}
-
 /**
- * Returns the normalised supplier phone for a product, if one is available.
- */
-export function getSupplierPhone(
-  product: ContactProduct | null | undefined
-): string {
-  if (!product) {
-    return "";
-  }
-
-  const seller = product.seller;
-
-  return firstValidPhone([
-    seller?.phone,
-    seller?.mobile,
-    seller?.phoneNumber,
-    seller?.contactNumber,
-    seller?.contact?.phone,
-    seller?.contact?.mobile,
-    product.sellerPhone,
-    product.supplierPhone,
-    product.supplier?.phone,
-    product.supplier?.mobile,
-    product.phone,
-  ]);
-}
-
-/**
- * Resolves the numbers used by the Call and WhatsApp buttons.
+ * Resolves the number used by all public Call and WhatsApp buttons.
  *
- * A valid supplier phone wins for both buttons. Otherwise the public site
- * settings are used, with the default contact as a final fallback so the
- * buttons always work.
+ * Supplier and site-settings numbers are never used; every CTA points to the
+ * Advixio360 contact number (+918530955850).
  */
-export function getContactNumbers(
-  product: ContactProduct | null | undefined,
-  settings: ContactSettings
-): ContactNumbers {
-  const supplierPhone = getSupplierPhone(product);
-
-  if (supplierPhone) {
-    return {
-      whatsapp: supplierPhone,
-      call: supplierPhone,
-      source: "supplier",
-    };
-  }
-
+export function getContactNumbers(): ContactNumbers {
   return {
-    whatsapp: normalizePhone(settings?.whatsappNumber) || DEFAULT_CONTACT,
-    call: normalizePhone(settings?.callNumber) || DEFAULT_CONTACT,
+    whatsapp: DEFAULT_CONTACT,
+    call: DEFAULT_CONTACT,
     source: "default",
   };
 }
@@ -168,11 +94,10 @@ function formatPriceLine(product: ContactProduct): string {
  * Builds a wa.me link with the standard Advixio360 product enquiry message.
  */
 export function buildWhatsAppUrl({
-  number,
   product,
   productUrl,
 }: WhatsAppUrlOptions): string {
-  const contactNumber = normalizePhone(number) || DEFAULT_CONTACT;
+  const contactNumber = DEFAULT_CONTACT;
 
   const productName = product.name?.trim() || "Product";
   const category = product.category?.name?.trim();
@@ -248,10 +173,10 @@ export function buildBuyerWhatsAppMessage({
 }
 
 /**
- * Builds a `tel:` link for the given number.
+ * Builds a `tel:` link for the Advixio360 contact number.
  */
-export function buildTelUrl(number: string): string {
-  return `tel:+${normalizePhone(number) || DEFAULT_CONTACT}`;
+export function buildTelUrl(): string {
+  return `tel:+${DEFAULT_CONTACT}`;
 }
 
 /**
