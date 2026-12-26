@@ -4,6 +4,7 @@ import {
   FormEvent,
   ChangeEvent,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import Link from "next/link";
@@ -397,7 +398,7 @@ TableCell,
           aria-label="Text alignment"
           defaultValue="left"
           disabled={disabled}
-          onChange={(event) => editor.chain().focus().setTextAlign(event.target.value as any).run()}
+          onChange={(event) => editor.chain().focus().setTextAlign(event.target.value as "left" | "center" | "right" | "justify").run()}
           style={{ ...toolbarButtonStyle, fontWeight: 500 }}
         >
           <option value="left">Align left</option>
@@ -453,21 +454,27 @@ export default function CreateBlogPage() {
 
   const [form, setForm] = useState<FormState>(initialForm);
   const [coverImage, setCoverImage] = useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successSlug, setSuccessSlug] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
-    if (!coverImage) {
-      setCoverPreview("");
-      return;
+    if (typeof window === "undefined") return;
+    const token = localStorage.getItem("advixio_admin_token");
+    if (!token) {
+      router.replace("/login");
     }
-    const url = URL.createObjectURL(coverImage);
-    setCoverPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [coverImage]);
+  }, [router]);
+
+  const coverPreview = useMemo(
+    () => (coverImage ? URL.createObjectURL(coverImage) : ""),
+    [coverImage]
+  );
+  useEffect(() => {
+    if (!coverPreview) return;
+    return () => URL.revokeObjectURL(coverPreview);
+  }, [coverPreview]);
 
   function update(field: keyof FormState, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -527,6 +534,13 @@ export default function CreateBlogPage() {
     setLoading(true);
 
     try {
+      const token = localStorage.getItem("advixio_admin_token");
+      if (!token) {
+        localStorage.removeItem("advixio_admin");
+        router.replace("/login");
+        return;
+      }
+
       const payload = new FormData();
       payload.append("title", title);
       payload.append("author", author);
@@ -551,10 +565,19 @@ export default function CreateBlogPage() {
 
       const response = await fetch(`${API_URL}/blogs`, {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
         body: payload,
       });
 
       const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        localStorage.removeItem("advixio_admin_token");
+        localStorage.removeItem("advixio_admin");
+        router.replace("/login");
+        return;
+      }
       if (!response.ok || !result?.success) {
         throw new Error(
           result?.message ||

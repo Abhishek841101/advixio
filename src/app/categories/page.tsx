@@ -273,9 +273,7 @@ export default function CategoriesPage() {
             <div className="categories-grid">
               {paginatedCategories.map((category, index) => (
                 <Link
-                  href={`/products?category=${encodeURIComponent(
-                    category.slug
-                  )}`}
+                  href={`/categories/${encodeURIComponent(category.slug)}`}
                   key={category._id}
                   className="category-card"
                 >
@@ -321,7 +319,7 @@ export default function CategoriesPage() {
             !error &&
             filteredCategories.length === 0 && (
               <div className="category-no-results">
-                No categories found for "{search}"
+                No categories found for &quot;{search}&quot;
               </div>
             )}
 

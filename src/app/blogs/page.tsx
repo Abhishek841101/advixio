@@ -222,41 +222,7 @@ export default function Blogs() {
           overflow: "hidden",
         }}
       >
-        {/* CREATE BLOG BUTTON */}
-        <div
-          style={{
-            ...container,
-            display: "flex",
-            justifyContent: "flex-end",
-            paddingTop: "22px",
-          }}
-        >
-          <Link
-            href="/blogs/create"
-            aria-label="Create a new blog"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "9px",
-              padding: "12px 20px",
-              borderRadius: "10px",
-              background: "#FFFFFF",
-              color: "#1D4ED8",
-              border: "1px solid rgba(255, 255, 255, 0.75)",
-              textDecoration: "none",
-              fontSize: "14px",
-              fontWeight: 800,
-              boxShadow: "0 8px 24px rgba(23, 37, 84, 0.18)",
-              whiteSpace: "nowrap",
-            }}
-          >
-            <span aria-hidden="true" style={{ fontSize: "20px", lineHeight: 1 }}>
-              +
-            </span>
-            Create Blog
-          </Link>
-        </div>
+
 
         <div
           style={{

@@ -10,6 +10,22 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/products",
+        has: [
+          {
+            type: "query",
+            key: "category",
+            value: "(?<slug>.+)",
+          },
+        ],
+        destination: "/categories/:slug",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -257,12 +257,12 @@ export default function Footer() {
           <h3 style={styles.heading}>Popular Categories</h3>
 
           <div style={styles.links}>
-            {footerLink("/products?category=industrial-machinery", "Industrial Machinery")}
+            {footerLink("/categories/industrial-machinery", "Industrial Machinery")}
             {/* TODO: Add matching category slug when Chemicals category page is confirmed */}
             {footerLink("/products", "Chemicals")}
             {/* TODO: Add matching category slug when Textiles & Apparel category page is confirmed */}
             {footerLink("/products", "Textiles & Apparel")}
-            {footerLink("/products?category=electrical-electronics", "Electronics & Electrical")}
+            {footerLink("/categories/electrical-electronics", "Electronics & Electrical")}
           </div>
         </div>
 

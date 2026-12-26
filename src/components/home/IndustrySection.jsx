@@ -120,7 +120,7 @@ export default function IndustrySection() {
           <div>
             <h2>Explore Business Categories</h2>
             <p>
-              Find businesses, suppliers and products across India's
+              Find businesses, suppliers and products across India&apos;s
               major B2B industries.
             </p>
           </div>
@@ -152,7 +152,7 @@ export default function IndustrySection() {
           >
             {visibleCategories.map((category) => (
               <Link
-                href={`/products?category=${encodeURIComponent(category.slug)}`}
+                href={`/categories/${encodeURIComponent(category.slug)}`}
                 className="industry-card"
                 key={category.id}
                 role="listitem"

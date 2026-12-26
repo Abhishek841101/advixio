@@ -426,7 +426,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
               <div className="listing-kicker">For businesses & suppliers</div>
               <h3>List Your Products on Advixio360</h3>
               <p>Showcase your products, reach more business buyers and grow your visibility on the marketplace.</p>
-              <Link href="/auth/register">Start Product Listing <span>→</span></Link>
+              <Link href="/register">Start Product Listing <span>→</span></Link>
               <div className="listing-trust"><span>✓</span> Build your digital product catalogue</div>
             </section>
 

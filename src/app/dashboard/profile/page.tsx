@@ -44,6 +44,7 @@ type Profile = {
   isEmailVerified?: boolean;
   isPhoneVerified?: boolean;
   isActive?: boolean;
+  crmAccess?: boolean;
   createdAt?: string;
 };
 
@@ -824,128 +825,130 @@ export default function ProfilePage() {
             </form>
           </section>
 
-          <section className="sd-card" style={{ marginBottom: 0 }}>
-            <div className="sd-section-head" style={{ marginBottom: 14 }}>
-              <div className="sd-section-head-left">
-                <div className="sd-section-icon amber">
-                  <LockKeyhole size={18} />
-                </div>
-                <div>
-                  <h2>Account Security</h2>
-                  <p>Keep your account password secure</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPasswordForm((previous) => !previous);
-                  setError("");
-                  setSuccess("");
-                }}
-                className="sd-btn"
-              >
-                {showPasswordForm ? "Cancel" : "Change Password"}
-              </button>
-            </div>
-
-            {showPasswordForm && (
-              <form onSubmit={changePassword} style={{ borderTop: "1px solid var(--sd-border)", paddingTop: 18 }}>
-                <div className="sd-form-grid no-top">
-                  <div className="sd-field full">
-                    <label>Current Password</label>
-                    <div style={{ position: "relative" }}>
-                      <input
-                        required
-                        type={showCurrentPassword ? "text" : "password"}
-                        autoComplete="current-password"
-                        value={passwords.currentPassword}
-                        onChange={(e) =>
-                          setPasswords((p) => ({ ...p, currentPassword: e.target.value }))
-                        }
-                        placeholder="Enter current password"
-                        style={{ paddingRight: 40 }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPassword((p) => !p)}
-                        style={{
-                          position: "absolute",
-                          right: 10,
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          border: 0,
-                          background: "transparent",
-                          color: "var(--sd-muted)",
-                          padding: 4,
-                        }}
-                        aria-label={showCurrentPassword ? "Hide password" : "Show password"}
-                      >
-                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
+          {!profile.crmAccess && (
+            <section className="sd-card" style={{ marginBottom: 0 }}>
+              <div className="sd-section-head" style={{ marginBottom: 14 }}>
+                <div className="sd-section-head-left">
+                  <div className="sd-section-icon amber">
+                    <LockKeyhole size={18} />
                   </div>
-                  <div className="sd-field">
-                    <label>New Password</label>
-                    <div style={{ position: "relative" }}>
+                  <div>
+                    <h2>Account Security</h2>
+                    <p>Keep your account password secure</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPasswordForm((previous) => !previous);
+                    setError("");
+                    setSuccess("");
+                  }}
+                  className="sd-btn"
+                >
+                  {showPasswordForm ? "Cancel" : "Change Password"}
+                </button>
+              </div>
+
+              {showPasswordForm && (
+                <form onSubmit={changePassword} style={{ borderTop: "1px solid var(--sd-border)", paddingTop: 18 }}>
+                  <div className="sd-form-grid no-top">
+                    <div className="sd-field full">
+                      <label>Current Password</label>
+                      <div style={{ position: "relative" }}>
+                        <input
+                          required
+                          type={showCurrentPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          value={passwords.currentPassword}
+                          onChange={(e) =>
+                            setPasswords((p) => ({ ...p, currentPassword: e.target.value }))
+                          }
+                          placeholder="Enter current password"
+                          style={{ paddingRight: 40 }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword((p) => !p)}
+                          style={{
+                            position: "absolute",
+                            right: 10,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            border: 0,
+                            background: "transparent",
+                            color: "var(--sd-muted)",
+                            padding: 4,
+                          }}
+                          aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                        >
+                          {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sd-field">
+                      <label>New Password</label>
+                      <div style={{ position: "relative" }}>
+                        <input
+                          required
+                          minLength={8}
+                          type={showNewPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={passwords.newPassword}
+                          onChange={(e) =>
+                            setPasswords((p) => ({ ...p, newPassword: e.target.value }))
+                          }
+                          placeholder="Minimum 8 characters"
+                          style={{ paddingRight: 40 }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((p) => !p)}
+                          style={{
+                            position: "absolute",
+                            right: 10,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            border: 0,
+                            background: "transparent",
+                            color: "var(--sd-muted)",
+                            padding: 4,
+                          }}
+                          aria-label={showNewPassword ? "Hide password" : "Show password"}
+                        >
+                          {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sd-field">
+                      <label>Confirm New Password</label>
                       <input
                         required
                         minLength={8}
-                        type={showNewPassword ? "text" : "password"}
+                        type="password"
                         autoComplete="new-password"
-                        value={passwords.newPassword}
+                        value={passwords.confirmPassword}
                         onChange={(e) =>
-                          setPasswords((p) => ({ ...p, newPassword: e.target.value }))
+                          setPasswords((p) => ({ ...p, confirmPassword: e.target.value }))
                         }
-                        placeholder="Minimum 8 characters"
-                        style={{ paddingRight: 40 }}
+                        placeholder="Confirm new password"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword((p) => !p)}
-                        style={{
-                          position: "absolute",
-                          right: 10,
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          border: 0,
-                          background: "transparent",
-                          color: "var(--sd-muted)",
-                          padding: 4,
-                        }}
-                        aria-label={showNewPassword ? "Hide password" : "Show password"}
-                      >
-                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
                     </div>
                   </div>
-                  <div className="sd-field">
-                    <label>Confirm New Password</label>
-                    <input
-                      required
-                      minLength={8}
-                      type="password"
-                      autoComplete="new-password"
-                      value={passwords.confirmPassword}
-                      onChange={(e) =>
-                        setPasswords((p) => ({ ...p, confirmPassword: e.target.value }))
-                      }
-                      placeholder="Confirm new password"
-                    />
+                  <div style={{ marginTop: 16 }}>
+                    <button
+                      type="submit"
+                      disabled={changingPassword}
+                      className="sd-btn sd-btn-primary"
+                    >
+                      {changingPassword ? <Loader2 size={14} className="animate-spin" /> : <LockKeyhole size={14} />}
+                      {changingPassword ? "Updating..." : "Update Password"}
+                    </button>
                   </div>
-                </div>
-                <div style={{ marginTop: 16 }}>
-                  <button
-                    type="submit"
-                    disabled={changingPassword}
-                    className="sd-btn sd-btn-primary"
-                  >
-                    {changingPassword ? <Loader2 size={14} className="animate-spin" /> : <LockKeyhole size={14} />}
-                    {changingPassword ? "Updating..." : "Update Password"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </section>
+                </form>
+              )}
+            </section>
+          )}
         </div>
 
         <aside style={{ display: "flex", flexDirection: "column", gap: 20 }}>
