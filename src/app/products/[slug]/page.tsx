@@ -1871,13 +1871,6 @@ export default async function ProductDetailPage({ params }: Props) {
                 : "Trusted supplier offering quality products and industrial solutions."}
             </p>
 
-            {product.seller?.email && (
-              <p className="supplier-email">
-                <strong>Email:</strong>{" "}
-                {product.seller.email}
-              </p>
-            )}
-
             <TrackedContactLink
               channel="call"
               href={callUrl}
